@@ -3,7 +3,7 @@
 Layout:
   app/config.py         settings (env)
   app/schemas.py        Pydantic models (camelCase, match the frontend)
-  app/intelligence/     the AI engine (priority, risk, scheduler, planner, breakdown)
+  app/intelligence/     the AI engine (priority, risk, scheduler, planner, breakdown, insights)
   app/llm.py            optional OpenAI adapter
   app/supabase.py       async PostgREST client (service-role)
   app/routers/          health, ai (stateless), and CRUD resources
@@ -21,8 +21,24 @@ settings = get_settings()
 
 app = FastAPI(
     title="Pulse API",
-    description="AI Chief of Staff — planning, prioritization, and deadline-risk intelligence.",
-    version="0.1.0",
+    description=(
+        "AI Chief of Staff — planning, prioritization, deadline-risk intelligence, "
+        "analytics insights, and Supabase-backed persistence."
+    ),
+    version="0.2.0",
+    openapi_tags=[
+        {"name": "meta", "description": "Health and runtime metadata."},
+        {"name": "ai", "description": "Stateless intelligence engine: chat, task analysis, scheduling, goals, insights."},
+        {"name": "storage", "description": "Server-side task attachment uploads."},
+        {"name": "tasks", "description": "Task persistence (Supabase)."},
+        {"name": "habits", "description": "Habit persistence (Supabase)."},
+        {"name": "goals", "description": "Goal persistence (Supabase)."},
+        {"name": "events", "description": "Calendar event persistence (Supabase)."},
+        {"name": "schedule-blocks", "description": "Saved schedule blocks (Supabase)."},
+        {"name": "notifications", "description": "Smart reminders and briefings (Supabase)."},
+        {"name": "ai-suggestions", "description": "Proactive AI suggestion feed (Supabase)."},
+        {"name": "chat-messages", "description": "Chat history (Supabase)."},
+    ],
 )
 
 app.add_middleware(
@@ -44,4 +60,7 @@ app.include_router(make_crud_router("tasks", "pulse_tasks", order="deadline.asc"
 app.include_router(make_crud_router("habits", "pulse_habits"))
 app.include_router(make_crud_router("goals", "pulse_goals"))
 app.include_router(make_crud_router("events", "pulse_calendar_events", order="starts_at.asc"))
+app.include_router(make_crud_router("schedule-blocks", "pulse_schedule_blocks", order="starts_at.asc"))
 app.include_router(make_crud_router("notifications", "pulse_notifications", order="created_at.desc"))
+app.include_router(make_crud_router("ai-suggestions", "pulse_ai_suggestions", order="created_at.desc"))
+app.include_router(make_crud_router("chat-messages", "pulse_chat_messages", order="created_at.asc"))

@@ -75,6 +75,7 @@ export async function analyzeTaskRemote(
           estimateDeltaPct: number;
           subtasks: Subtask[];
           bestSlotLabel?: string | null;
+          bestSlotStart?: string | null;
           notes: string[];
         };
         const local = analyzeTask(draft, { events, now });
@@ -85,7 +86,7 @@ export async function analyzeTaskRemote(
           estimateDeltaPct: data.estimateDeltaPct,
           subtasks: data.subtasks,
           bestSlot: data.bestSlotLabel
-            ? { startIso: now.toISOString(), label: data.bestSlotLabel }
+            ? { startIso: data.bestSlotStart ?? now.toISOString(), label: data.bestSlotLabel }
             : local.bestSlot,
           notes: data.notes,
         };

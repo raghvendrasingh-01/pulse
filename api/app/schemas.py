@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Literal, Optional
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 Priority = Literal["critical", "high", "medium", "low"]
@@ -34,10 +34,16 @@ class Task(CamelModel):
     deadline: datetime
     status: TaskStatus = "todo"
     progress: float = 0.0
-    subtasks: list[Subtask] = []
+    subtasks: list[Subtask] = Field(default_factory=list)
     importance: Optional[int] = None
     preferred_window: Optional[str] = None
     created_at: Optional[datetime] = None
+    # Additional fields persisted by the frontend store.
+    manual_priority: Optional[Priority] = None
+    attachments: list[str] = Field(default_factory=list)
+    deadline_mode: Optional[Literal["date", "period"]] = None
+    period_value: Optional[int] = None
+    period_unit: Optional[Literal["days", "weeks", "months"]] = None
 
 
 class CalendarEvent(CamelModel):
@@ -80,15 +86,53 @@ class ScheduleBlock(CamelModel):
     task_id: Optional[str] = None
     category: Optional[str] = None
     rescue: bool = False
+    pinned: bool = False
+
+
+class UnplacedBlock(CamelModel):
+    task_id: str
+    title: str
+    minutes: int
 
 
 # ---- request / response envelopes ----
 
-class ChatRequest(CamelModel):
-    message: str
-    tasks: list[Task] = []
-    events: list[CalendarEvent] = []
+class ScheduleRequest(CamelModel):
+    """Shared scheduling payload. `message` stays optional so `/ai/schedule`
+    accepts both the original ChatRequest shape and lean schedule requests."""
+    message: Optional[str] = None
+    tasks: list[Task] = Field(default_factory=list)
+    events: list[CalendarEvent] = Field(default_factory=list)
     now: Optional[datetime] = None
+    date: Optional[datetime] = None
+    day_start_hour: int = Field(default=8, ge=0, le=23)
+    day_end_hour: int = Field(default=22, ge=1, le=24)
+    max_focus_min: int = Field(default=90, ge=15, le=480)
+    break_min: int = Field(default=15, ge=0, le=180)
+    pinned_blocks: list[ScheduleBlock] = Field(default_factory=list)
+
+
+class ChatRequest(ScheduleRequest):
+    message: str
+
+
+class ScheduleRangeRequest(ScheduleRequest):
+    days: int = Field(default=7, ge=1, le=31)
+
+
+class ScheduleResponse(CamelModel):
+    blocks: list[ScheduleBlock] = Field(default_factory=list)
+    unplaced: list[UnplacedBlock] = Field(default_factory=list)
+
+
+class ScheduleDay(CamelModel):
+    date: datetime
+    blocks: list[ScheduleBlock] = Field(default_factory=list)
+
+
+class ScheduleRangeResponse(CamelModel):
+    days: list[ScheduleDay] = Field(default_factory=list)
+    unplaced: list[UnplacedBlock] = Field(default_factory=list)
 
 
 class Mutation(CamelModel):
@@ -106,9 +150,9 @@ class Mutation(CamelModel):
 
 class ChatResponse(CamelModel):
     reply: str
-    chips: list[str] = []
+    chips: list[str] = Field(default_factory=list)
     schedule: Optional[list[ScheduleBlock]] = None
-    mutations: list[Mutation] = []
+    mutations: list[Mutation] = Field(default_factory=list)
 
 
 class TaskDraft(CamelModel):
@@ -123,8 +167,10 @@ class TaskDraft(CamelModel):
 
 class AnalyzeRequest(CamelModel):
     draft: TaskDraft
-    events: list[CalendarEvent] = []
+    events: list[CalendarEvent] = Field(default_factory=list)
     now: Optional[datetime] = None
+    day_start_hour: int = Field(default=8, ge=0, le=23)
+    day_end_hour: int = Field(default=22, ge=1, le=24)
 
 
 class AnalyzeResponse(CamelModel):
@@ -132,6 +178,65 @@ class AnalyzeResponse(CamelModel):
     risk: RiskResult
     adjusted_estimate_min: int
     estimate_delta_pct: float
-    subtasks: list[Subtask]
+    subtasks: list[Subtask] = Field(default_factory=list)
     best_slot_label: Optional[str] = None
-    notes: list[str]
+    best_slot_start: Optional[datetime] = None
+    notes: list[str] = Field(default_factory=list)
+
+
+class GoalPlanRequest(CamelModel):
+    title: str = ""
+    description: Optional[str] = None
+    target_date: Optional[datetime] = None
+
+
+class GoalMilestone(CamelModel):
+    title: str
+    eta_weeks: int
+
+
+class GoalPlanResponse(CamelModel):
+    milestones: list[GoalMilestone] = Field(default_factory=list)
+
+
+class ProductivityDay(CamelModel):
+    date: str
+    completed: int = 0
+    focus_hours: float = 0.0
+    score: float = 0.0
+
+
+class ProductivityScore(CamelModel):
+    score: float
+    delta: float
+    label: str
+
+
+class OverloadResult(CamelModel):
+    overloaded: bool
+    committed_hours: float
+    meeting_hours: float
+    message: str
+
+
+class AiSuggestion(CamelModel):
+    id: str
+    kind: str
+    title: str
+    body: str
+    created_at: datetime
+    cta: Optional[str] = None
+
+
+class InsightsRequest(CamelModel):
+    tasks: list[Task] = Field(default_factory=list)
+    events: list[CalendarEvent] = Field(default_factory=list)
+    history: list[ProductivityDay] = Field(default_factory=list)
+    now: Optional[datetime] = None
+
+
+class InsightsResponse(CamelModel):
+    productivity: ProductivityScore
+    overload: OverloadResult
+    briefing: str
+    suggestions: list[AiSuggestion] = Field(default_factory=list)

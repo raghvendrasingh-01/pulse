@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from app.schemas import Task, CalendarEvent, RiskResult
-from app.intelligence.priority import clamp, ensure_aware, work_remaining_min
+from app.intelligence.priority import clamp, ensure_aware, js_num, js_round, work_remaining_min
 
 
 def _overlap_minutes(a_s, a_e, b_s, b_e) -> float:
@@ -38,7 +38,7 @@ def free_minutes_before(
             free += max(0.0, avail)
         # advance to next midnight
         cursor = (cursor + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    return round(free)
+    return js_round(free)
 
 
 def _risk_from_coverage(coverage: float) -> float:
@@ -51,10 +51,16 @@ def _risk_from_coverage(coverage: float) -> float:
     return 99 - (coverage / 0.5) * 19
 
 
-def compute_risk(task: Task, now: datetime, events: list[CalendarEvent] | None = None) -> RiskResult:
+def compute_risk(
+    task: Task,
+    now: datetime,
+    events: list[CalendarEvent] | None = None,
+    day_start: int = 8,
+    day_end: int = 22,
+) -> RiskResult:
     events = events or []
     work_min = work_remaining_min(task)
-    free_min = free_minutes_before(task.deadline, now, events)
+    free_min = free_minutes_before(task.deadline, now, events, day_start, day_end)
     past = ensure_aware(task.deadline) <= ensure_aware(now)
 
     if task.status == "done" or work_min <= 0:
@@ -67,11 +73,11 @@ def compute_risk(task: Task, now: datetime, events: list[CalendarEvent] | None =
         risk = 97.0
     else:
         risk = _risk_from_coverage(free_min / work_min)
-    risk = round(clamp(risk, 0, 99))
+    risk = js_round(clamp(risk, 0, 99))
 
     level = "critical" if risk >= 80 else "high" if risk >= 55 else "watch" if risk >= 30 else "safe"
-    work_h = round(work_min / 60, 1)
-    free_h = round(free_min / 60, 1)
+    work_h = js_round(work_min / 60, 1)
+    free_h = js_round(free_min / 60, 1)
 
     return RiskResult(
         risk=risk, level=level, work_remaining_min=work_min, free_time_before_deadline_min=free_min,
@@ -82,11 +88,12 @@ def compute_risk(task: Task, now: datetime, events: list[CalendarEvent] | None =
 def _message(level: str, work_h: float, free_h: float, past: bool) -> str:
     if past:
         return "This deadline has passed and the task is unfinished."
+    w, f = js_num(work_h), js_num(free_h)
     return {
-        "critical": f"You are likely to miss this. ~{work_h}h of work remain but only ~{free_h}h are free before the deadline.",
-        "high": f"Cutting it close. ~{work_h}h of work vs. ~{free_h}h free — one distraction and it slips.",
-        "watch": f"On track, but no room to waste. ~{work_h}h of work, ~{free_h}h available.",
-        "safe": f"Comfortable. ~{free_h}h free for ~{work_h}h of work.",
+        "critical": f"You are likely to miss this. ~{w}h of work remain but only ~{f}h are free before the deadline.",
+        "high": f"Cutting it close. ~{w}h of work vs. ~{f}h free — one distraction and it slips.",
+        "watch": f"On track, but no room to waste. ~{w}h of work, ~{f}h available.",
+        "safe": f"Comfortable. ~{f}h free for ~{w}h of work.",
     }[level]
 
 
