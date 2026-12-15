@@ -79,7 +79,14 @@ def _context(req: ChatRequest, now: datetime) -> str:
             pct = int(js_round(clamp(t.progress) * 100))
             rem = format_duration(work_remaining_min(t))
             subs = t.subtasks or []
-            sub = f" · subtasks {sum(1 for s in subs if s.done)}/{len(subs)}" if subs else ""
+            sub = ""
+            if subs:
+                sub_bits = ", ".join(
+                    f"[{s.id}] {s.title}{' ✓' if s.done else ''}" for s in subs[:5]
+                )
+                if len(subs) > 5:
+                    sub_bits += f", +{len(subs) - 5} more"
+                sub = f" · subtasks {sum(1 for s in subs if s.done)}/{len(subs)} ({sub_bits})"
             desc = f' · "{_truncate(t.description, 140)}"' if t.description else ""
             lines.append(
                 f"- [{t.id}] {t.title} · status {t.status} · {pct}% done · "
@@ -97,8 +104,8 @@ def _context(req: ChatRequest, now: datetime) -> str:
     )[:16]
     if upcoming:
         event_lines = [
-            f"- {e.title} · {format_date(e.start)}, {format_time(e.start)}–{format_time(e.end)}"
-            f"{f' · at {e.location}' if e.location else ''}"
+            f"- [{e.id}] {e.title} · {format_date(e.start)}, {format_time(e.start)}–{format_time(e.end)}"
+            f"{f' · at {e.location}' if e.location else ''} · {e.kind}"
             for e in upcoming
         ]
         parts.append("Calendar events:\n" + "\n".join(event_lines))
@@ -113,8 +120,13 @@ def _context(req: ChatRequest, now: datetime) -> str:
             nxt = next((m for m in g.milestones if not m.done), None)
             target = f" · target {ensure_aware(g.target_date).isoformat()}" if g.target_date else ""
             next_part = f" · next: {nxt.title}" if nxt else ""
+            ms_bits = ", ".join(
+                f"[{m.id or '?'}] {m.title} ({'done' if m.done else 'open'})" for m in g.milestones[:10]
+            )
+            ms_part = f" · milestones: {ms_bits}" if ms_bits else ""
             goal_lines.append(
-                f"- {g.title} · {pct}% complete · milestones {done}/{len(g.milestones)}{next_part}{target}"
+                f"- [{g.id}] {g.title} · {pct}% complete · milestones {done}/{len(g.milestones)}"
+                f"{next_part}{target}{ms_part}"
             )
         parts.append("Goals:\n" + "\n".join(goal_lines))
 
@@ -126,10 +138,52 @@ def _context(req: ChatRequest, now: datetime) -> str:
             done_today = today_key in h.completed
             recent = sum(1 for d in h.completed if recent_start <= d <= today_key)
             habit_lines.append(
-                f"- {h.name} · {'done today' if done_today else 'not done today'} · "
-                f"{recent}/7 days · target {h.target_per_week}/week"
+                f"- [{h.id}] {h.name} · {'done today' if done_today else 'not done today'} · "
+                f"{recent}/7 days · target {h.target_per_week}/week · {h.cadence}"
             )
         parts.append("Habits:\n" + "\n".join(habit_lines))
+
+    if req.pinned_blocks:
+        block_lines = []
+        for b in req.pinned_blocks[:20]:
+            start_iso = ensure_aware(b.start).isoformat()
+            end_iso = ensure_aware(b.end).isoformat()
+            task_part = f" · taskId {b.task_id}" if b.task_id else ""
+            block_lines.append(f"- [{b.id}] {b.title} · {start_iso}–{end_iso}{task_part}")
+        parts.append("Pinned focus blocks (protected from auto-scheduling):\n" + "\n".join(block_lines))
+    else:
+        parts.append("Pinned focus blocks: none.")
+
+    cfg = req.settings if isinstance(req.settings, dict) else {}
+    day_start = cfg.get("dayStartHour", req.day_start_hour)
+    day_end = cfg.get("dayEndHour", req.day_end_hour)
+    max_focus = cfg.get("maxFocusMin", req.max_focus_min)
+    brk = cfg.get("breakMin", req.break_min)
+    setting_lines = [
+        f"- Work hours: {day_start}:00–{day_end}:00",
+        f"- Max focus block: {max_focus} min · Break: {brk} min",
+    ]
+    style = cfg.get("planningStyle")
+    if style:
+        setting_lines.append(f"- Planning style: {style}")
+    cats = cfg.get("categories")
+    if isinstance(cats, list) and cats:
+        setting_lines.append("- Categories: " + ", ".join(str(c) for c in cats))
+    toggle_labels = (
+        ("smartReminders", "Smart reminders"),
+        ("dailyBriefing", "Daily briefing"),
+        ("weeklyReview", "Weekly review"),
+        ("deadlineAlerts", "Deadline alerts"),
+        ("energyAware", "Energy-aware scheduling"),
+        ("autoReschedule", "Auto-reschedule"),
+        ("calConnected", "Google Calendar connected"),
+        ("tasksConnected", "Google Tasks connected"),
+    )
+    for key, label in toggle_labels:
+        val = cfg.get(key)
+        if isinstance(val, bool):
+            setting_lines.append(f"- {label}: {'on' if val else 'off'}")
+    parts.append("Workspace settings:\n" + "\n".join(setting_lines))
 
     if req.productivity:
         recent = req.productivity[-7:]
@@ -142,6 +196,7 @@ def _context(req: ChatRequest, now: datetime) -> str:
 @router.post("/chat", response_model=ChatResponse)
 async def chat(req: ChatRequest) -> ChatResponse:
     now = _now(req.now)
+    settings = req.settings if isinstance(req.settings, dict) else None
     result = plan_from_message(
         req.message,
         req.tasks,
@@ -157,18 +212,27 @@ async def chat(req: ChatRequest) -> ChatResponse:
         goals=req.goals,
         habits=req.habits,
         productivity=req.productivity,
+        settings=settings,
     )
     gpt, mutations = await llm_reply_with_tools(
         req.message, _context(req, now), history=req.history
     )
+    if gpt is not None and gpt.strip():
+        reply = gpt
+        raw_mutations = mutations
+    else:
+        reply = result["reply"]
+        raw_mutations = result.get("mutations", [])
     valid_mutations: list[Mutation] = []
-    for m in mutations:
+    for m in raw_mutations:
         try:
-            valid_mutations.append(Mutation.model_validate(m))
+            valid_mutations.append(
+                m if isinstance(m, Mutation) else Mutation.model_validate(m)
+            )
         except Exception:
             continue
     return ChatResponse(
-        reply=gpt or result["reply"],
+        reply=reply,
         chips=result.get("chips", []),
         schedule=result.get("schedule"),
         mutations=valid_mutations,

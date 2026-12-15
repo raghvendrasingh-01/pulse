@@ -6,6 +6,8 @@ export type { RiskContext } from "./risk";
 export { generateSchedule, generateRange } from "./scheduler";
 export type { ScheduleOptions, ScheduleResult, RangeResult } from "./scheduler";
 export { planFromMessage } from "./planner";
+export { handleAction } from "./actions";
+export type { ActionInput, ActionOutput } from "./actions";
 export type { ChatTurn, PlannerInput, PlannerOutput } from "./planner";
 export {
   computeProductivityScore,

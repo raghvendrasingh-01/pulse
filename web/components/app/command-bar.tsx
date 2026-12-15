@@ -19,6 +19,7 @@ import { NAV_ITEMS } from "@/lib/nav";
 import { useStore } from "@/components/providers/demo-store";
 import { useAuthToken } from "@/components/providers/auth-provider";
 import { chatPlan } from "@/lib/ai/adapter";
+import { useJarvis } from "@/components/providers/use-jarvis";
 import { MessageContent } from "@/components/ui/message-content";
 import { cn } from "@/lib/utils";
 import type { Task } from "@/lib/types";
@@ -42,7 +43,10 @@ export function CommandBar() {
     goals,
     habits,
     history: productivityHistory,
+    settings,
+    pinnedBlocks,
   } = useStore();
+  const { applyResponse } = useJarvis();
   const getToken = useAuthToken();
 
   const [open, setOpen] = React.useState(false);
@@ -186,9 +190,13 @@ export function CommandBar() {
             goals,
             habits,
             productivity: productivityHistory,
+            settings,
+            pinnedBlocks,
           },
           getToken
         );
+        if (requestId !== requestIdRef.current) return;
+        await applyResponse(res);
         if (requestId !== requestIdRef.current) return;
         setAiReply(res.reply);
         pushChat({
@@ -203,6 +211,9 @@ export function CommandBar() {
           content: res.reply,
           at: new Date().toISOString(),
         });
+        if ((res.mutations ?? []).some((m) => m.type === "navigate")) {
+          scheduleClose(150);
+        }
       } catch {
         if (requestId !== requestIdRef.current) return;
         setError("Pulse couldn't answer that right now. Try again.");
@@ -221,6 +232,10 @@ export function CommandBar() {
       goals,
       habits,
       productivityHistory,
+      settings,
+      pinnedBlocks,
+      applyResponse,
+      scheduleClose,
     ]
   );
 

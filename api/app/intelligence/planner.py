@@ -35,6 +35,7 @@ from app.intelligence.priority import (
     work_remaining_min,
 )
 from app.intelligence.risk import compute_risk
+from app.intelligence.actions import handle_action
 from app.intelligence.scheduler import generate_schedule, generate_range
 from app.intelligence.insights import (
     compute_productivity_score,
@@ -141,9 +142,12 @@ def _greeting_or_help(m: str, now: datetime, has_workspace: bool) -> Optional[di
     if re.match(r"^(help|what can you do|how can you help|who are you|what are you)\b", m):
         return {
             "reply": (
-                "I'm Pulse, your AI Chief of Staff. Ask me anything in plain language — for example:\n\n"
+                "I'm Pulse Jarvis, your AI Chief of Staff. Ask me anything or tell me what to do in plain language — for example:\n\n"
                 '- **Your workspace:** "What\'s due tomorrow?", "When is my interview?", "What\'s on my calendar?", '
                 '"How many tasks are open?", "What are my goals?", "How am I doing?"\n'
+                '- **Control Pulse:** "Add a task to prep my interview tomorrow at 5pm", "Mark Prepare interview done", '
+                '"Reschedule Standup to 9:30am", "Start a daily habit to read", "Set goal Launch product progress to 80%", '
+                '"Pin a focus block tomorrow from 3pm to 5pm", "Set my work hours to 9am to 6pm", "Open my calendar"\n'
                 '- **Planning:** "Plan my day", "Plan my week", "What should I work on right now?", "Am I going to miss any deadlines?"\n'
                 "- **General questions:** I can answer those too when an LLM key is configured; in offline mode I can still do quick calculations and date/time questions."
             ),
@@ -777,6 +781,7 @@ def plan_from_message(
     goals: Optional[list[UserGoal]] = None,
     habits: Optional[list[UserHabit]] = None,
     productivity: Optional[list[ProductivityDay]] = None,
+    settings: Optional[dict] = None,
 ) -> dict:
     now = ensure_aware(now)
     message = (message or "").strip()
@@ -788,6 +793,21 @@ def plan_from_message(
     productivity = productivity or []
     m = message.lower()
     ranked = _ranked(tasks, now)
+
+    cfg = settings if isinstance(settings, dict) else {}
+
+    def _cfg_int(key: str, fallback: int, lo: int, hi: int) -> int:
+        v = cfg.get(key)
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return fallback
+        return max(lo, min(hi, int(round(v))))
+
+    day_start_hour = _cfg_int("dayStartHour", day_start_hour, 0, 23)
+    day_end_hour = _cfg_int("dayEndHour", day_end_hour, 1, 24)
+    if day_end_hour <= day_start_hour:
+        day_end_hour = min(24, day_start_hour + 1)
+    max_focus_min = _cfg_int("maxFocusMin", max_focus_min, 15, 480)
+    break_min = _cfg_int("breakMin", break_min, 0, 180)
 
     sched_opts = {
         "date": date,
@@ -880,18 +900,23 @@ def plan_from_message(
             "chips": ["Regenerate", "What's most urgent?", "Reschedule around a new meeting"],
         }
 
+    action = handle_action(
+        message,
+        tasks,
+        events,
+        now,
+        goals=goals,
+        habits=habits,
+        settings=settings,
+        pinned_blocks=pinned_blocks,
+    )
+    if action is not None:
+        return action
+
     if _is_planning_command(m):
         return plan_week() if re.search(r"\b(week|next 7 days|weekly|7[- ]day)\b", m) else plan_day()
     if re.match(r"^(regenerate|re-?optimize|rescue (my )?deadlines?)\b", m):
         return plan_day()
-    if re.match(r"^(add|create|new) (a )?task\b", m):
-        return {
-            "reply": (
-                "Use the **New task** button on Tasks or press **Ctrl/Cmd+K** and pick **Quick-add task** — "
-                "I'll turn it into a scheduled plan. With an LLM key connected you can also ask me to create tasks here and I'll do it for you."
-            ),
-            "chips": ["Plan my day", "What's due today?", "Show my tasks"],
-        }
 
     small_talk = _greeting_or_help(m, now, bool(tasks))
     if small_talk:

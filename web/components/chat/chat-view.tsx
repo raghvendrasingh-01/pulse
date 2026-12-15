@@ -7,8 +7,9 @@ import { useStore } from "@/components/providers/demo-store";
 import { useAuthSession, useAuthToken } from "@/components/providers/auth-provider";
 import { chatPlan } from "@/lib/ai/adapter";
 import { MessageContent } from "@/components/ui/message-content";
+import { useJarvis } from "@/components/providers/use-jarvis";
 import { cn } from "@/lib/utils";
-import type { ChatMessage, Mutation, Task } from "@/lib/types";
+import type { ChatMessage } from "@/lib/types";
 
 let msgSeq = 0;
 function nextMsgId(prefix: string): string {
@@ -16,28 +17,10 @@ function nextMsgId(prefix: string): string {
   return `${prefix}-${Date.now()}-${msgSeq}`;
 }
 
-function toTask(partial: Partial<Task> & { title: string; deadline: string }): Task {
-  return {
-    id: nextMsgId("t"),
-    title: partial.title,
-    description: partial.description,
-    category: partial.category ?? "other",
-    difficulty: partial.difficulty ?? "medium",
-    estimateMin: partial.estimateMin ?? 60,
-    deadline: partial.deadline,
-    status: partial.status ?? "todo",
-    progress: partial.progress ?? 0,
-    subtasks: partial.subtasks ?? [],
-    createdAt: new Date().toISOString(),
-    importance: partial.importance,
-    preferredWindow: partial.preferredWindow,
-  };
-}
-
 const STARTERS = [
   "What's due today?",
-  "Plan my entire week — 2 deliverables, an interview, and a sprint.",
-  "What should I work on right now?",
+  "Plan my day",
+  "Add a task to prep my interview tomorrow at 5pm",
   "Summarize my priorities",
 ];
 
@@ -48,13 +31,13 @@ export function ChatView() {
     tasksDerived,
     events,
     now,
-    addTask,
-    updateTask,
-    deleteTask,
     goals,
     habits,
     history: productivityHistory,
+    settings,
+    pinnedBlocks,
   } = useStore();
+  const { applyResponse } = useJarvis();
   const { user } = useAuthSession();
   const getToken = useAuthToken();
 
@@ -79,19 +62,6 @@ export function ChatView() {
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
   }, [input]);
-
-  function applyMutations(mutations?: Mutation[]) {
-    if (!mutations?.length) return;
-    for (const m of mutations) {
-      if (m.type === "create") {
-        if (m.task?.title && m.task?.deadline) addTask(toTask(m.task));
-      } else if (m.type === "update") {
-        if (m.id) updateTask(m.id, m.updates ?? {});
-      } else if (m.type === "delete") {
-        if (m.id) deleteTask(m.id);
-      }
-    }
-  }
 
   async function send(text: string) {
     const content = text.trim();
@@ -121,10 +91,12 @@ export function ChatView() {
           goals,
           habits,
           productivity: productivityHistory,
+          settings,
+          pinnedBlocks,
         },
         getToken
       );
-      applyMutations(res.mutations);
+      await applyResponse(res);
       pushChat({
         id: nextMsgId("a"),
         role: "assistant",
@@ -133,7 +105,7 @@ export function ChatView() {
       });
       setChips(res.chips?.length ? res.chips : STARTERS);
     } catch {
-      setError("Pulse couldn't reach the planner. Your message is saved — try sending it again.");
+      setError("Pulse couldn't reach its workspace controller. Your message is saved — try sending it again.");
     } finally {
       setThinking(false);
     }
@@ -199,7 +171,7 @@ export function ChatView() {
               }
             }}
             rows={1}
-            placeholder="Ask Pulse anything — tasks, deadlines, calendar, or a general question…"
+            placeholder="Ask anything, or tell Pulse what to do — tasks, events, goals, habits, schedule…"
             className="max-h-32 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-fg placeholder:text-subtle focus:outline-none"
           />
           <button
@@ -212,7 +184,7 @@ export function ChatView() {
           </button>
         </form>
         <p className="mt-2 text-center text-[11px] text-subtle">
-          Pulse reads your live tasks & calendar. Ask anything — Enter to send · Shift+Enter for a new line.
+          Pulse can read and control your whole workspace — Enter to send · Shift+Enter for a new line.
         </p>
       </div>
     </div>

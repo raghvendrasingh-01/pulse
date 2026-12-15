@@ -127,9 +127,13 @@ def fill_day(
     since_break = 0.0
     for gap_start, gap_end in _compute_gaps(window_start, window_end, busy):
         cursor = gap_start
+        skipped: set[str] = set()
         while cursor < gap_end:
             cand = next(
-                (c for c in candidates if _should_schedule(c, date, cursor)),
+                (
+                    c for c in candidates
+                    if c["task"].id not in skipped and _should_schedule(c, date, cursor)
+                ),
                 None,
             )
             if not cand:
@@ -150,7 +154,8 @@ def fill_day(
             if chunk < 15:
                 if until_deadline < 15:
                     cand["remaining"] = min(cand["remaining"], 0.0001)
-                break
+                skipped.add(cand["task"].id)
+                continue
             b_end = cursor + timedelta(minutes=chunk)
             blocks.append(
                 ScheduleBlock(

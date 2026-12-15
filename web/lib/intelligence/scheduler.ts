@@ -131,9 +131,11 @@ function fillDay(
 
   for (const gap of gaps) {
     let cursor = gap.start;
+    const skipped = new Set<Candidate>();
     while (cursor < gap.end) {
       // next candidate with work left and a deadline still ahead of the cursor
       const cand = candidates.find((c) => {
+        if (skipped.has(c)) return false;
         if (c.remaining <= 0 || c.deadline <= cursor) return false;
         
         const taskDate = new Date(c.deadline);
@@ -169,9 +171,11 @@ function fillDay(
       const untilDeadline = (cand.deadline - cursor) / 60000;
       const chunk = Math.min(cand.remaining, maxFocus, gapLeft, untilDeadline);
       if (chunk < 15) {
-        // can't use this candidate here; mark tiny leftover as unschedulable in this gap
+        // Leftover too small to fit here: skip this candidate for this gap
+        // and let the next task use the remaining time.
         if (untilDeadline < 15) cand.remaining = Math.min(cand.remaining, 0.0001);
-        break;
+        skipped.add(cand);
+        continue;
       }
 
       const bEnd = cursor + chunk * 60000;

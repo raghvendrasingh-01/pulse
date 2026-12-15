@@ -59,6 +59,23 @@ export interface Task {
  * backend is stateless, so instead of writing to a DB it returns these for the
  * frontend to apply to its in-memory store.
  */
+export interface AppSettings {
+  dayStartHour: number;
+  dayEndHour: number;
+  maxFocusMin: number;
+  breakMin: number;
+  planningStyle: "relaxed" | "balanced" | "aggressive";
+  categories: string[];
+  calConnected?: boolean;
+  tasksConnected?: boolean;
+  smartReminders: boolean;
+  dailyBriefing: boolean;
+  weeklyReview: boolean;
+  deadlineAlerts: boolean;
+  energyAware: boolean;
+  autoReschedule: boolean;
+}
+
 export interface CreateMutation {
   type: "create";
   /** Partial task from the model — the store fills in id/defaults. */
@@ -73,7 +90,124 @@ export interface DeleteMutation {
   type: "delete";
   id: string;
 }
-export type Mutation = CreateMutation | UpdateMutation | DeleteMutation;
+
+/** Full-workspace Jarvis mutations. Task mutations keep the legacy
+ * `create`/`update`/`delete` types for compatibility with existing callers. */
+export interface CreateEventMutation {
+  type: "create_event";
+  event: Partial<CalendarEvent> & { title: string; start: string; end: string };
+}
+export interface UpdateEventMutation {
+  type: "update_event";
+  id: string;
+  updates: Partial<CalendarEvent>;
+}
+export interface DeleteEventMutation {
+  type: "delete_event";
+  id: string;
+}
+export interface CreateGoalMutation {
+  type: "create_goal";
+  goal: Partial<Goal> & { title: string };
+}
+export interface UpdateGoalMutation {
+  type: "update_goal";
+  id: string;
+  updates: Partial<Goal>;
+}
+export interface DeleteGoalMutation {
+  type: "delete_goal";
+  id: string;
+}
+export interface ToggleMilestoneMutation {
+  type: "toggle_milestone";
+  goalId: string;
+  milestoneId: string;
+}
+export interface CreateHabitMutation {
+  type: "create_habit";
+  habit: Partial<Habit> & { name: string };
+}
+export interface UpdateHabitMutation {
+  type: "update_habit";
+  id: string;
+  updates: Partial<Habit>;
+}
+export interface DeleteHabitMutation {
+  type: "delete_habit";
+  id: string;
+}
+export interface SetHabitDoneMutation {
+  type: "set_habit_done";
+  id: string;
+  date?: string;
+  done?: boolean;
+}
+export interface UpdateSettingsMutation {
+  type: "update_settings";
+  updates: Partial<AppSettings>;
+}
+export interface PinBlockMutation {
+  type: "pin_block";
+  block: Partial<ScheduleBlock> & { start: string; end: string };
+}
+export interface UnpinBlockMutation {
+  type: "unpin_block";
+  id?: string;
+  all?: boolean;
+}
+export interface PlanMutation {
+  type: "plan_day" | "plan_week";
+}
+export interface SyncIntegrationMutation {
+  type: "sync_integration";
+  target: "calendar" | "tasks";
+}
+export interface NavigateMutation {
+  type: "navigate";
+  path: string;
+}
+export interface AddSubtaskMutation {
+  type: "add_subtask";
+  taskId: string;
+  title: string;
+  estimateMin?: number;
+}
+export interface ToggleSubtaskMutation {
+  type: "toggle_subtask";
+  taskId: string;
+  subtaskId: string;
+  done?: boolean;
+}
+export interface BreakdownTaskMutation {
+  type: "breakdown_task";
+  taskId: string;
+}
+
+export type Mutation =
+  | CreateMutation
+  | UpdateMutation
+  | DeleteMutation
+  | CreateEventMutation
+  | UpdateEventMutation
+  | DeleteEventMutation
+  | CreateGoalMutation
+  | UpdateGoalMutation
+  | DeleteGoalMutation
+  | ToggleMilestoneMutation
+  | CreateHabitMutation
+  | UpdateHabitMutation
+  | DeleteHabitMutation
+  | SetHabitDoneMutation
+  | UpdateSettingsMutation
+  | PinBlockMutation
+  | UnpinBlockMutation
+  | PlanMutation
+  | SyncIntegrationMutation
+  | NavigateMutation
+  | AddSubtaskMutation
+  | ToggleSubtaskMutation
+  | BreakdownTaskMutation;
 
 /** Output of the priority engine — attached at read time, not stored raw. */
 export interface PriorityResult {

@@ -157,6 +157,7 @@ class ChatRequest(ScheduleRequest):
     goals: list[UserGoal] = Field(default_factory=list)
     habits: list[UserHabit] = Field(default_factory=list)
     productivity: list[ProductivityDay] = Field(default_factory=list)
+    settings: Optional[dict] = None
 
 
 class ScheduleRangeRequest(ScheduleRequest):
@@ -178,17 +179,60 @@ class ScheduleRangeResponse(CamelModel):
     unplaced: list[UnplacedBlock] = Field(default_factory=list)
 
 
-class Mutation(CamelModel):
-    """An instruction for the frontend to apply to its in-memory task store.
+MutationType = Literal[
+    "create",
+    "update",
+    "delete",
+    "create_event",
+    "update_event",
+    "delete_event",
+    "create_goal",
+    "update_goal",
+    "delete_goal",
+    "toggle_milestone",
+    "create_habit",
+    "update_habit",
+    "delete_habit",
+    "set_habit_done",
+    "update_settings",
+    "pin_block",
+    "unpin_block",
+    "plan_day",
+    "plan_week",
+    "sync_integration",
+    "navigate",
+    "add_subtask",
+    "toggle_subtask",
+    "breakdown_task",
+]
 
-    - type="create": `task` holds the new task (partial Task shape).
-    - type="update": `id` + `updates` hold the fields to patch.
-    - type="delete": `id` identifies the task to remove.
+
+class Mutation(CamelModel):
+    """An instruction for the frontend Jarvis controller to apply to its store.
+
+    Task mutations keep the legacy `create`/`update`/`delete` types. Other
+    workspace entities use explicit types such as `create_event`,
+    `update_goal`, `create_habit`, `update_settings`, `navigate`, etc.
     """
-    type: Literal["create", "update", "delete"]
+    type: MutationType
     id: Optional[str] = None
     task: Optional[dict] = None
+    event: Optional[dict] = None
+    goal: Optional[dict] = None
+    habit: Optional[dict] = None
+    block: Optional[dict] = None
     updates: Optional[dict] = None
+    path: Optional[str] = None
+    date: Optional[str] = None
+    done: Optional[bool] = None
+    target: Optional[str] = None
+    task_id: Optional[str] = None
+    subtask_id: Optional[str] = None
+    goal_id: Optional[str] = None
+    milestone_id: Optional[str] = None
+    title: Optional[str] = None
+    estimate_min: Optional[int] = None
+    all: Optional[bool] = None
 
 
 class ChatResponse(CamelModel):

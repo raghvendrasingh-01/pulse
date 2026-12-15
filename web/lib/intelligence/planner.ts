@@ -6,6 +6,7 @@ import type {
   Goal,
   Habit,
   ProductivityDay,
+  AppSettings,
 } from "@/lib/types";
 import { computePriority, workRemainingMin } from "./priority";
 import { computeRisk } from "./risk";
@@ -22,6 +23,7 @@ import {
   formatTime,
   hoursUntil,
 } from "@/lib/utils";
+import { handleAction } from "./actions";
 
 /**
  * Pulse's conversation brain.
@@ -49,6 +51,8 @@ export interface PlannerInput {
   goals?: Goal[];
   habits?: Habit[];
   productivity?: ProductivityDay[];
+  settings?: Partial<AppSettings>;
+  pinnedBlocks?: ScheduleBlock[];
 }
 
 export interface PlannerOutput {
@@ -138,8 +142,9 @@ function greetingOrHelp(
   if (/^(help|what can you do|how can you help|who are you|what are you)\b/.test(m)) {
     return {
       reply:
-        "I'm Pulse, your AI Chief of Staff. Ask me anything in plain language — for example:\n\n" +
+        "I'm Pulse Jarvis, your AI Chief of Staff. Ask me anything or tell me what to do in plain language — for example:\n\n" +
         "- **Your workspace:** \"What's due tomorrow?\", \"When is my interview?\", \"What's on my calendar?\", \"How many tasks are open?\", \"What are my goals?\", \"How am I doing?\"\n" +
+        "- **Control Pulse:** \"Add a task to prep my interview tomorrow at 5pm\", \"Mark Prepare interview done\", \"Reschedule Standup to 9:30am\", \"Start a daily habit to read\", \"Set goal Launch product progress to 80%\", \"Pin a focus block tomorrow from 3pm to 5pm\", \"Set my work hours to 9am to 6pm\", \"Open my calendar\"\n" +
         "- **Planning:** \"Plan my day\", \"Plan my week\", \"What should I work on right now?\", \"Am I going to miss any deadlines?\"\n" +
         "- **General questions:** I can answer those too when an LLM key is configured; in offline mode I can still do quick calculations and date/time questions.",
       chips: baseChips,
@@ -820,8 +825,32 @@ export function planFromMessage(input: PlannerInput): PlannerOutput {
   const message = input.message.trim();
   const tasks = input.tasks ?? [];
   const events = input.events ?? [];
+  const goals = input.goals ?? [];
+  const habits = input.habits ?? [];
+  const pinnedBlocks = input.pinnedBlocks ?? [];
   const m = message.toLowerCase();
   const list = ranked(tasks, now);
+
+  const cfg = input.settings ?? {};
+  const clampInt = (value: unknown, fallback: number, lo: number, hi: number): number => {
+    if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+    return Math.max(lo, Math.min(hi, Math.round(value)));
+  };
+  const dayStartHour = clampInt(cfg.dayStartHour, 8, 0, 23);
+  let dayEndHour = clampInt(cfg.dayEndHour, 22, 1, 24);
+  if (dayEndHour <= dayStartHour) dayEndHour = Math.min(24, dayStartHour + 1);
+  const maxFocusMin = clampInt(cfg.maxFocusMin, 90, 15, 480);
+  const breakMin = clampInt(cfg.breakMin, 15, 0, 180);
+  const schedOpts = {
+    tasks,
+    events,
+    now,
+    pinnedBlocks,
+    dayStartHour,
+    dayEndHour,
+    maxFocusMin,
+    breakMin,
+  };
 
   if (!message) {
     return {
@@ -831,7 +860,7 @@ export function planFromMessage(input: PlannerInput): PlannerOutput {
   }
 
   const planWeek = (): PlannerOutput => {
-    const { days: rangeDays, unplaced } = generateRange({ tasks, events, now, days: 7 });
+    const { days: rangeDays, unplaced } = generateRange({ ...schedOpts, days: 7 });
     const lines: string[] = [];
     for (let d = 0; d < rangeDays.length; d++) {
       const { date, blocks } = rangeDays[d];
@@ -853,13 +882,13 @@ export function planFromMessage(input: PlannerInput): PlannerOutput {
       reply:
         `Here's a plan for your week, weighted by priority and deadline risk:\n\n${lines.join("\n")}${warn}\n\n` +
         `I front-loaded the highest-risk work and spread the rest so nothing piles up. Say the word and I'll drop it on your calendar.`,
-      schedule: generateSchedule({ tasks, events, now }).blocks,
+      schedule: generateSchedule(schedOpts).blocks,
       chips: ["Regenerate", "Show risks", "Add a task"],
     };
   };
 
   const planDay = (): PlannerOutput => {
-    const { blocks, unplaced } = generateSchedule({ tasks, events, now });
+    const { blocks, unplaced } = generateSchedule(schedOpts);
     const focus = blocks.filter((b) => b.kind === "focus");
     if (!focus.length && !list.length) {
       return {
@@ -891,18 +920,22 @@ export function planFromMessage(input: PlannerInput): PlannerOutput {
     };
   };
 
+  const action = handleAction(message, {
+    tasks,
+    events,
+    now,
+    goals,
+    habits,
+    settings: input.settings,
+    pinnedBlocks,
+  });
+  if (action) return action;
+
   if (isPlanningCommand(m)) {
     return /\b(week|next 7 days|weekly|7[- ]day)\b/.test(m) ? planWeek() : planDay();
   }
   if (/^(regenerate|re-?optimize|rescue (my )?deadlines?)\b/.test(m)) {
     return planDay();
-  }
-  if (/^(add|create|new) (a )?task\b/.test(m)) {
-    return {
-      reply:
-        "Use the **New task** button on Tasks or press **Ctrl/Cmd+K** and pick **Quick-add task** — I'll turn it into a scheduled plan. With an LLM key connected you can also ask me to create tasks here and I'll do it for you.",
-      chips: ["Plan my day", "What's due today?", "Show my tasks"],
-    };
   }
 
   const smallTalk = greetingOrHelp(m, now, tasks.length > 0);
@@ -956,10 +989,10 @@ export function planFromMessage(input: PlannerInput): PlannerOutput {
     };
   }
 
-  const goalAnswer = answerGoals(input.goals ?? [], m, now);
+  const goalAnswer = answerGoals(goals, m, now);
   if (goalAnswer) return goalAnswer;
 
-  const habitAnswer = answerHabits(input.habits ?? [], m, now);
+  const habitAnswer = answerHabits(habits, m, now);
   if (habitAnswer) return habitAnswer;
 
   const calendarAnswer = answerCalendar(m, events, now);

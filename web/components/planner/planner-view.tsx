@@ -18,6 +18,7 @@ import { useStore } from "@/components/providers/demo-store";
 import { useAuthToken } from "@/components/providers/auth-provider";
 import { generateRange } from "@/lib/intelligence";
 import { chatPlan } from "@/lib/ai/adapter";
+import { useJarvis } from "@/components/providers/use-jarvis";
 import { ScheduleTimeline } from "./schedule-timeline";
 import { Button } from "@/components/ui/button";
 import { MessageContent } from "@/components/ui/message-content";
@@ -38,6 +39,7 @@ export function PlannerView() {
     habits,
     history: productivityHistory,
   } = useStore();
+  const { applyMutations } = useJarvis();
   const getToken = useAuthToken();
   const [mode, setMode] = React.useState<"day" | "week">("day");
   const [dayOffset, setDayOffset] = React.useState(0);
@@ -98,9 +100,12 @@ export function PlannerView() {
           goals,
           habits,
           productivity: productivityHistory,
+          settings,
+          pinnedBlocks,
         },
         getToken
       );
+      await applyMutations(res.mutations);
       setReply(res.reply);
       setThread((prev) =>
         [

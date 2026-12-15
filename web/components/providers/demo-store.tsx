@@ -15,28 +15,15 @@ import type {
   Subtask,
   Habit,
   Goal,
+  CalendarEvent,
   ChatMessage,
   ActivityItem,
   ScheduleBlock,
   TaskWithIntel,
+  AppSettings,
 } from "@/lib/types";
 
-export interface AppSettings {
-  dayStartHour: number;
-  dayEndHour: number;
-  maxFocusMin: number;
-  breakMin: number;
-  planningStyle: "relaxed" | "balanced" | "aggressive";
-  categories: string[];
-  calConnected?: boolean;
-  tasksConnected?: boolean;
-  smartReminders: boolean;
-  dailyBriefing: boolean;
-  weeklyReview: boolean;
-  deadlineAlerts: boolean;
-  energyAware: boolean;
-  autoReschedule: boolean;
-}
+export type { AppSettings };
 
 interface StoreValue extends Seed {
   now: Date;
@@ -56,12 +43,23 @@ interface StoreValue extends Seed {
   setProgress: (id: string, progress: number) => void;
   toggleHabit: (id: string, day: string) => void;
   addHabit: (h: Habit) => void;
+  updateHabit: (id: string, patch: Partial<Habit>) => void;
+  deleteHabit: (id: string) => void;
+  setHabitDone: (id: string, day: string, done: boolean) => void;
   addGoal: (g: Goal) => void;
+  updateGoal: (id: string, patch: Partial<Goal>) => void;
+  deleteGoal: (id: string) => void;
   toggleMilestone: (goalId: string, milestoneId: string) => void;
+  addEvent: (e: CalendarEvent) => void;
+  updateEvent: (id: string, patch: Partial<CalendarEvent>) => void;
+  deleteEvent: (id: string) => void;
+  addSubtask: (taskId: string, title: string, estimateMin?: number) => void;
+  setSubtaskDone: (taskId: string, subId: string, done: boolean) => void;
   pushChat: (m: ChatMessage) => void;
   deleteTask: (id: string) => void;
   pinBlock: (b: ScheduleBlock) => void;
   unpinBlock: (id: string) => void;
+  clearPinnedBlocks: () => void;
   swapScheduleBlocks: (sourceId: string, targetId: string) => void;
   autoPlanDay: () => Promise<void>;
   regenerate: () => void;
@@ -393,15 +391,57 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         );
         const done = subtasks.filter((x) => x.done).length;
         const progress = subtasks.length ? done / subtasks.length : t.progress;
-        return {
-          ...t,
-          subtasks,
-          progress,
-          status: progress >= 1 ? "done" : t.status === "todo" ? "in_progress" : t.status,
-        };
+        let status = t.status;
+        if (progress >= 1) status = "done";
+        else if (t.status === "done") status = progress > 0 ? "in_progress" : "todo";
+        else if (t.status === "todo" && progress > 0) status = "in_progress";
+        return { ...t, subtasks, progress, status };
       }),
     }));
   }, []);
+
+  const addSubtask = React.useCallback(
+    (taskId: string, title: string, estimateMin = 30) => {
+      const clean = title.trim();
+      if (!clean) return;
+      setSeed((s) => ({
+        ...s,
+        tasks: s.tasks.map((t) => {
+          if (t.id !== taskId) return t;
+          const subtask: Subtask = {
+            id: `sub-${taskId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            title: clean,
+            done: false,
+            estimateMin: Math.max(5, Math.round(estimateMin)),
+          };
+          return { ...t, subtasks: [...t.subtasks, subtask] };
+        }),
+      }));
+    },
+    []
+  );
+
+  const setSubtaskDone = React.useCallback(
+    (taskId: string, subId: string, done: boolean) => {
+      setSeed((s) => ({
+        ...s,
+        tasks: s.tasks.map((t) => {
+          if (t.id !== taskId) return t;
+          const subtasks: Subtask[] = t.subtasks.map((sub) =>
+            sub.id === subId ? { ...sub, done } : sub
+          );
+          const doneCount = subtasks.filter((x) => x.done).length;
+          const progress = subtasks.length ? doneCount / subtasks.length : t.progress;
+          let status = t.status;
+          if (progress >= 1) status = "done";
+          else if (t.status === "done") status = progress > 0 ? "in_progress" : "todo";
+          else if (t.status === "todo" && progress > 0) status = "in_progress";
+          return { ...t, subtasks, progress, status };
+        }),
+      }));
+    },
+    []
+  );
 
   const breakDownTask = React.useCallback(
     async (taskId: string): Promise<Subtask[]> => {
@@ -520,13 +560,116 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const addHabit = React.useCallback((h: Habit) => {
-    setSeed((s) => ({ ...s, habits: [h, ...s.habits] }));
+  const addHabit = React.useCallback(
+    (h: Habit) => {
+      setSeed((s) => ({ ...s, habits: [h, ...s.habits] }));
+      addActivity({
+        id: `act-habit-${h.id}`,
+        kind: "created",
+        text: `Started habit "${h.name}"`,
+        at: new Date().toISOString(),
+      });
+    },
+    [addActivity]
+  );
+
+  const updateHabit = React.useCallback((id: string, patch: Partial<Habit>) => {
+    setSeed((s) => ({
+      ...s,
+      habits: s.habits.map((h) => (h.id === id ? { ...h, ...patch } : h)),
+    }));
   }, []);
 
-  const addGoal = React.useCallback((g: Goal) => {
-    setSeed((s) => ({ ...s, goals: [g, ...s.goals] }));
+  const deleteHabit = React.useCallback(
+    (id: string) => {
+      setSeed((s) => {
+        const habit = s.habits.find((h) => h.id === id);
+        return {
+          ...s,
+          habits: s.habits.filter((h) => h.id !== id),
+          activity: habit
+            ? [
+                {
+                  id: `act-habit-del-${id}-${Date.now()}`,
+                  kind: "created" as const,
+                  text: `Removed habit "${habit.name}"`,
+                  at: new Date().toISOString(),
+                },
+                ...s.activity,
+              ].slice(0, 30)
+            : s.activity,
+        };
+      });
+    },
+    []
+  );
+
+  const setHabitDone = React.useCallback((id: string, day: string, done: boolean) => {
+    setSeed((s) => ({
+      ...s,
+      habits: s.habits.map((h) => {
+        if (h.id !== id) return h;
+        const completed = done
+          ? Array.from(new Set([...h.completed, day]))
+          : h.completed.filter((d) => d !== day);
+        return { ...h, completed };
+      }),
+    }));
   }, []);
+
+  const addGoal = React.useCallback(
+    (g: Goal) => {
+      setSeed((s) => ({ ...s, goals: [g, ...s.goals] }));
+      addActivity({
+        id: `act-goal-${g.id}`,
+        kind: "created",
+        text: `Created goal "${g.title}"`,
+        at: new Date().toISOString(),
+      });
+    },
+    [addActivity]
+  );
+
+  const updateGoal = React.useCallback((id: string, patch: Partial<Goal>) => {
+    setSeed((s) => ({
+      ...s,
+      goals: s.goals.map((g) => {
+        if (g.id !== id) return g;
+        const merged = { ...g, ...patch };
+        if (patch.milestones && patch.progress === undefined) {
+          const milestones = patch.milestones;
+          merged.progress = milestones.length
+            ? milestones.filter((m) => m.done).length / milestones.length
+            : merged.progress;
+        }
+        return merged;
+      }),
+    }));
+  }, []);
+
+  const deleteGoal = React.useCallback(
+    (id: string) => {
+      setSeed((s) => {
+        const goal = s.goals.find((g) => g.id === id);
+        return {
+          ...s,
+          goals: s.goals.filter((g) => g.id !== id),
+          activity: goal
+            ? [
+                {
+                  id: `act-goal-del-${id}-${Date.now()}`,
+                  kind: "created" as const,
+                  text: `Removed goal "${goal.title}"`,
+                  at: new Date().toISOString(),
+                },
+                ...s.activity,
+              ].slice(0, 30)
+            : s.activity,
+        };
+      });
+    },
+    []
+  );
 
   const toggleMilestone = React.useCallback((goalId: string, milestoneId: string) => {
     setSeed((s) => ({
@@ -544,6 +687,49 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const addEvent = React.useCallback(
+    (e: CalendarEvent) => {
+      setSeed((s) => ({ ...s, events: [e, ...s.events] }));
+      addActivity({
+        id: `act-event-${e.id}`,
+        kind: "created",
+        text: `Added "${e.title}" to calendar`,
+        at: new Date().toISOString(),
+      });
+    },
+    [addActivity]
+  );
+
+  const updateEvent = React.useCallback((id: string, patch: Partial<CalendarEvent>) => {
+    setSeed((s) => ({
+      ...s,
+      events: s.events.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+    }));
+    setScheduleNonce((n) => n + 1);
+  }, []);
+
+  const deleteEvent = React.useCallback((id: string) => {
+    setSeed((s) => {
+      const event = s.events.find((e) => e.id === id);
+      return {
+        ...s,
+        events: s.events.filter((e) => e.id !== id),
+        activity: event
+          ? [
+              {
+                id: `act-event-del-${id}-${Date.now()}`,
+                kind: "rescheduled" as const,
+                text: `Removed "${event.title}" from calendar`,
+                at: new Date().toISOString(),
+              },
+              ...s.activity,
+            ].slice(0, 30)
+          : s.activity,
+      };
+    });
+    setScheduleNonce((n) => n + 1);
+  }, []);
+
   const pushChat = React.useCallback((m: ChatMessage) => {
     setSeed((s) => ({ ...s, chat: [...s.chat, m] }));
   }, []);
@@ -558,6 +744,11 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
 
   const unpinBlock = React.useCallback((id: string) => {
     setPinnedBlocks((prev) => prev.filter((b) => b.id !== id));
+    setScheduleNonce((n) => n + 1);
+  }, []);
+
+  const clearPinnedBlocks = React.useCallback(() => {
+    setPinnedBlocks([]);
     setScheduleNonce((n) => n + 1);
   }, []);
 
@@ -684,19 +875,30 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     addTask,
     updateTask,
     toggleSubtask,
+    addSubtask,
+    setSubtaskDone,
     breakDownTask,
     completeTask,
     setProgress,
     toggleHabit,
     addHabit,
+    updateHabit,
+    deleteHabit,
+    setHabitDone,
     addGoal,
+    updateGoal,
+    deleteGoal,
     toggleMilestone,
+    addEvent,
+    updateEvent,
+    deleteEvent,
     regenerate,
     pushChat,
     deleteTask,
     pinnedBlocks,
     pinBlock,
     unpinBlock,
+    clearPinnedBlocks,
     swapScheduleBlocks,
     autoPlanDay,
     isPlanning,

@@ -15,6 +15,7 @@
 | **Deadline Radar** | Scores every task's *miss-risk* by comparing work remaining against the free time actually left on your calendar — and tells you to start *now*. |
 | **AI Prioritization** | Ranks tasks Critical → Low from urgency × importance × effort × workload, and **explains why** for each one. |
 | **Smart Scheduler** | Bin-packs your work into real free slots around meetings, with focus blocks and breaks. Carries unfinished work across days. |
+| **Jarvis Chat Control** | Ask anything or tell Pulse what to do in plain language — create/complete/reschedule/delete tasks, events, goals/milestones, habits, settings, pinned focus blocks, sync integrations, and navigate the app. |
 | **AI Planner + Chat** | "Plan my week — 2 assignments, an interview, and an exam." → a full daily plan in seconds. |
 | **AI Task Creation** | Type a task; Pulse corrects your time estimate, suggests the best slot, breaks it into subtasks, and predicts if you'll miss it. |
 | **Accountability & Nudges** | Context-aware reminders ("6h of work, 2h free — start now") instead of dumb "due tomorrow" alerts. |
@@ -36,8 +37,8 @@ pulse/
 │   ├── app/                  # App Router: (marketing) landing, /login, (app) authed shell
 │   ├── components/           # ui/ primitives · app/ shell · dashboard/ tasks/ planner/ … feature views
 │   ├── lib/
-│   │   ├── intelligence/     # ★ the engine: priority · risk · scheduler · planner · breakdown · insights
-│   │   ├── ai/adapter.ts     # local engine now → OpenAI when NEXT_PUBLIC_API_URL is set
+│   │   ├── intelligence/     # ★ the engine: priority · risk · scheduler · planner · actions · breakdown · insights
+│   │   ├── ai/adapter.ts     # local engine now → FastAPI/Next LLM when configured
 │   │   ├── auth.ts           # Clerk-ready auth seam (demo user by default)
 │   │   ├── firebase.ts       # FCM-ready push (browser Notifications fallback)
 │   │   └── seed/             # rich demo data anchored to "now"
