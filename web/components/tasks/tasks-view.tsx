@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Plus, LayoutGrid, List, Filter, GripVertical } from "lucide-react";
 import { useStore } from "@/components/providers/demo-store";
 import { Button } from "@/components/ui/button";
@@ -81,17 +82,26 @@ function DraggableTask({ task, defaultOpen }: { task: TaskWithIntel; defaultOpen
 
 export function TasksView() {
   const { tasksDerived, updateTask, settings } = useStore();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [view, setView] = React.useState<"board" | "list">("board");
   const [cat, setCat] = React.useState<Category | "all">("all");
   const [showDone, setShowDone] = React.useState(false);
-  const [dialogOpen, setDialogOpen] = React.useState(() => {
-    if (typeof window === "undefined") return false;
-    return Boolean(new URLSearchParams(window.location.search).get("new"));
-  });
-  const [focusId] = React.useState<string | null>(() => {
-    if (typeof window === "undefined") return null;
-    return new URLSearchParams(window.location.search).get("focus");
-  });
+  const [dialogOpen, setDialogOpen] = React.useState(false);
+  const focusId = searchParams.get("focus");
+  const newParam = searchParams.get("new");
+  const isDialogOpen = dialogOpen || Boolean(newParam);
+
+  function closeCreateDialog() {
+    setDialogOpen(false);
+    if (newParam) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("new");
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    }
+  }
 
   const [activeTask, setActiveTask] = React.useState<TaskWithIntel | null>(null);
 
@@ -138,8 +148,9 @@ export function TasksView() {
             <Filter className="h-3.5 w-3.5" />
             <select
               value={cat}
+              aria-label="Filter tasks by category"
               onChange={(e) => setCat(e.target.value as Category | "all")}
-              className="bg-transparent text-fg focus:outline-none"
+              className="cursor-pointer bg-transparent text-fg focus:outline-none"
             >
               <option value="all">All categories</option>
               {settings.categories.map((c) => (
@@ -154,12 +165,14 @@ export function TasksView() {
             {(["board", "list"] as const).map((v) => (
               <button
                 key={v}
+                type="button"
                 onClick={() => setView(v)}
                 className={cn(
                   "grid h-8 w-8 place-items-center rounded-lg transition",
                   view === v ? "bg-surface-2 text-fg" : "text-subtle hover:text-fg"
                 )}
-                aria-label={v}
+                aria-label={`${v} view`}
+                aria-pressed={view === v}
               >
                 {v === "board" ? <LayoutGrid className="h-4 w-4" /> : <List className="h-4 w-4" />}
               </button>
@@ -179,7 +192,7 @@ export function TasksView() {
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
             {PRIORITIES.map((p) => {
               const items = open.filter((t) => t.priorityResult.priority === p);
               return (
@@ -201,7 +214,11 @@ export function TasksView() {
                       </div>
                     ) : (
                       items.map((t) => (
-                        <DraggableTask key={t.id} task={t} defaultOpen={t.id === focusId} />
+                        <DraggableTask
+                          key={`${t.id}:${t.id === focusId ? "focus" : "closed"}`}
+                          task={t}
+                          defaultOpen={t.id === focusId}
+                        />
                       ))
                     )}
                   </DroppableColumn>
@@ -221,7 +238,11 @@ export function TasksView() {
       ) : (
         <div className="mx-auto max-w-3xl space-y-2.5">
           {open.map((t) => (
-            <TaskCard key={t.id} task={t} defaultOpen={t.id === focusId} />
+            <TaskCard
+              key={`${t.id}:${t.id === focusId ? "focus" : "closed"}`}
+              task={t}
+              defaultOpen={t.id === focusId}
+            />
           ))}
         </div>
       )}
@@ -229,8 +250,10 @@ export function TasksView() {
       {doneList.length > 0 && (
         <div className="mx-auto max-w-3xl">
           <button
+            type="button"
             onClick={() => setShowDone((s) => !s)}
-            className="mb-2 text-xs font-medium text-subtle transition hover:text-fg"
+            aria-expanded={showDone}
+            className="mb-2 inline-flex items-center gap-1 text-xs font-medium text-subtle transition hover:text-fg"
           >
             {showDone ? "Hide" : "Show"} completed ({doneList.length})
           </button>
@@ -244,7 +267,7 @@ export function TasksView() {
         </div>
       )}
 
-      <TaskCreateDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
+      <TaskCreateDialog open={isDialogOpen} onClose={closeCreateDialog} />
     </div>
   );
 }

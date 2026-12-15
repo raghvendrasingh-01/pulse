@@ -12,6 +12,11 @@ export function RecentActivity() {
 
   return (
     <Widget title="Recent activity" icon={Activity}>
+      {items.length === 0 && (
+        <p className="rounded-xl border border-dashed border-border bg-bg/50 px-3 py-6 text-center text-sm text-subtle">
+          No activity yet — your completed tasks and plans will show up here.
+        </p>
+      )}
       <ol className="relative space-y-3 pl-1">
         {items.map((a) => {
           const meta = ACTIVITY_META[a.kind];

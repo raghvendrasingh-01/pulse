@@ -22,6 +22,7 @@ import { ScheduleTimeline } from "./schedule-timeline";
 import { Button } from "@/components/ui/button";
 import { MessageContent } from "@/components/ui/message-content";
 import { formatDuration, cn } from "@/lib/utils";
+import type { ScheduleBlock } from "@/lib/types";
 
 export function PlannerView() {
   const { tasks, events, now, autoPlanDay, isPlanning, pinnedBlocks, settings } = useStore();
@@ -32,6 +33,7 @@ export function PlannerView() {
   const [prompt, setPrompt] = React.useState("");
   const [thinking, setThinking] = React.useState(false);
   const [reply, setReply] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
 
   const selectedDate = React.useMemo(() => {
     const d = new Date(now);
@@ -70,16 +72,28 @@ export function PlannerView() {
     const content = text.trim();
     if (!content || thinking) return;
     setPrompt("");
+    setError(null);
     setThinking(true);
-    const res = await chatPlan({ message: content, tasks, events, now }, getToken);
-    setReply(res.reply);
-    setThinking(false);
-    setNonce((n) => n + 1);
+    try {
+      const res = await chatPlan({ message: content, tasks, events, now }, getToken);
+      setReply(res.reply);
+      setNonce((n) => n + 1);
+    } catch {
+      setPrompt(content);
+      setError("Pulse couldn't reach the planner. Try again in a moment.");
+    } finally {
+      setThinking(false);
+    }
   }
 
   async function reoptimize() {
-    await autoPlanDay();
-    setNonce((n) => n + 1);
+    setError(null);
+    try {
+      await autoPlanDay();
+      setNonce((n) => n + 1);
+    } catch {
+      setError("Couldn't re-optimize your schedule. Try again.");
+    }
   }
 
   const dateLabel =
@@ -107,7 +121,9 @@ export function PlannerView() {
             {(["day", "week"] as const).map((m) => (
               <button
                 key={m}
+                type="button"
                 onClick={() => setMode(m)}
+                aria-pressed={mode === m}
                 className={cn(
                   "rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition",
                   mode === m ? "bg-surface-2 text-fg" : "text-subtle hover:text-fg"
@@ -133,6 +149,7 @@ export function PlannerView() {
         <Sparkles className="ml-2 h-4 w-4 text-brand" />
         <input
           value={prompt}
+          aria-label="Ask Pulse to replan or answer a planning question"
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="Tell Pulse what changed — “I have a 3pm review”, “plan my week”, “what’s most urgent?”"
           className="flex-1 bg-transparent py-2 text-sm text-fg placeholder:text-subtle focus:outline-none"
@@ -140,11 +157,18 @@ export function PlannerView() {
         <button
           type="submit"
           disabled={!prompt.trim() || thinking}
-          className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-white transition hover:bg-[#2563EB] disabled:opacity-40"
+          aria-label="Send request"
+          className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-white transition hover:bg-brand/90 disabled:opacity-40"
         >
           {thinking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </button>
       </form>
+
+      {error && (
+        <p role="alert" className="rounded-xl border border-critical/30 bg-critical/8 px-3 py-2 text-xs text-critical">
+          {error}
+        </p>
+      )}
 
       {reply && (
         <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="glass card-sheen rounded-2xl p-4">
@@ -161,6 +185,8 @@ export function PlannerView() {
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-1">
                 <button
+                  type="button"
+                  aria-label="Previous day"
                   onClick={() => setDayOffset((d) => d - 1)}
                   className="grid h-8 w-8 place-items-center rounded-lg text-subtle transition hover:text-fg"
                 >
@@ -168,6 +194,8 @@ export function PlannerView() {
                 </button>
                 <span className="min-w-28 text-center text-sm font-semibold text-fg">{dateLabel}</span>
                 <button
+                  type="button"
+                  aria-label="Next day"
                   onClick={() => setDayOffset((d) => d + 1)}
                   className="grid h-8 w-8 place-items-center rounded-lg text-subtle transition hover:text-fg"
                 >
@@ -175,7 +203,7 @@ export function PlannerView() {
                 </button>
               </div>
               {dayOffset !== 0 && (
-                <button onClick={() => setDayOffset(0)} className="text-xs text-brand-2 hover:underline">
+                <button type="button" onClick={() => setDayOffset(0)} className="text-xs text-brand-2 hover:underline">
                   Back to today
                 </button>
               )}
@@ -207,55 +235,51 @@ export function PlannerView() {
           </div>
         </div>
       ) : (
-        <WeekView />
+        <WeekView days={range.days.slice(0, 7)} />
       )}
     </div>
   );
 }
 
-function WeekView() {
-  const { tasks, events, now } = useStore();
-  const { days: range } = generateRange({ tasks, events, now, days: 7 });
-  const days = range.map(({ date, blocks }) => ({
-    date,
-    focus: blocks.filter((b) => b.kind === "focus"),
-    events: blocks.filter((b) => b.kind === "event"),
-  }));
-
+function WeekView({ days }: { days: { date: Date; blocks: ScheduleBlock[] }[] }) {
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-      {days.map(({ date, focus, events: evs }, i) => (
-        <div key={i} className="glass card-sheen rounded-2xl p-4">
-          <div className="mb-3 flex items-baseline justify-between">
-            <span className="text-sm font-semibold text-fg">
-              {i === 0 ? "Today" : date.toLocaleDateString("en-US", { weekday: "short" })}
-            </span>
-            <span className="font-mono text-[11px] tabular-nums text-subtle">
-              {date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-            </span>
+      {days.map(({ date, blocks }, i) => {
+        const focus = blocks.filter((b) => b.kind === "focus");
+        const evs = blocks.filter((b) => b.kind === "event");
+        return (
+          <div key={date.toISOString()} className="glass card-sheen rounded-2xl p-4">
+            <div className="mb-3 flex items-baseline justify-between">
+              <span className="text-sm font-semibold text-fg">
+                {i === 0 ? "Today" : date.toLocaleDateString("en-US", { weekday: "short" })}
+              </span>
+              <span className="font-mono text-[11px] tabular-nums text-subtle">
+                {date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              {[...evs, ...focus]
+                .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())
+                .slice(0, 5)
+                .map((b) => (
+                  <div key={b.id} className="flex items-center gap-2 text-xs">
+                    <span
+                      className={cn(
+                        "h-6 w-0.5 rounded-full",
+                        b.kind === "event" ? "bg-medium" : b.rescue ? "bg-critical" : "bg-brand"
+                      )}
+                    />
+                    <span className="w-12 shrink-0 font-mono text-[10px] tabular-nums text-subtle">
+                      {new Date(b.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+                    </span>
+                    <span className="truncate text-muted">{b.title}</span>
+                  </div>
+                ))}
+              {focus.length + evs.length === 0 && <p className="text-xs text-subtle">Free day</p>}
+            </div>
           </div>
-          <div className="space-y-1.5">
-            {[...evs, ...focus]
-              .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime())
-              .slice(0, 5)
-              .map((b) => (
-                <div key={b.id} className="flex items-center gap-2 text-xs">
-                  <span
-                    className={cn(
-                      "h-6 w-0.5 rounded-full",
-                      b.kind === "event" ? "bg-medium" : b.rescue ? "bg-critical" : "bg-brand"
-                    )}
-                  />
-                  <span className="w-12 shrink-0 font-mono text-[10px] tabular-nums text-subtle">
-                    {new Date(b.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
-                  </span>
-                  <span className="truncate text-muted">{b.title}</span>
-                </div>
-              ))}
-            {focus.length + evs.length === 0 && <p className="text-xs text-subtle">Free day</p>}
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

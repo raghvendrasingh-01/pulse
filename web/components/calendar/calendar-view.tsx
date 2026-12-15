@@ -21,9 +21,12 @@ const BLOCK_STYLE: Record<string, string> = {
 };
 
 export function CalendarView() {
-  const { tasks, tasksDerived, events, now } = useStore();
+  const { tasks, tasksDerived, events, now, pinnedBlocks, settings } = useStore();
   const [weekOffset, setWeekOffset] = React.useState(0);
   const [editingTask, setEditingTask] = React.useState<TaskWithIntel | null>(null);
+
+  const gridStart = Math.min(DAY_START, settings.dayStartHour);
+  const gridEnd = Math.max(DAY_END, settings.dayEndHour);
 
   const start = React.useMemo(() => {
     const d = new Date(now);
@@ -32,11 +35,33 @@ export function CalendarView() {
     return d;
   }, [now, weekOffset]);
 
-  // Schedule enough days to cover this window (offset can be future).
+  // Generate enough days from today to cover the viewed week (past weeks fall
+  // back to their calendar events below).
   const daysAhead = Math.max(0, weekOffset * 7);
   const { days: range } = React.useMemo(
-    () => generateRange({ tasks, events, now, days: daysAhead + 7, dayStartHour: DAY_START, dayEndHour: DAY_END }),
-    [tasks, events, now, daysAhead]
+    () =>
+      generateRange({
+        tasks,
+        events,
+        now,
+        days: daysAhead + 7,
+        pinnedBlocks,
+        dayStartHour: settings.dayStartHour,
+        dayEndHour: settings.dayEndHour,
+        maxFocusMin: settings.maxFocusMin,
+        breakMin: settings.breakMin,
+      }),
+    [
+      tasks,
+      events,
+      now,
+      daysAhead,
+      pinnedBlocks,
+      settings.dayStartHour,
+      settings.dayEndHour,
+      settings.maxFocusMin,
+      settings.breakMin,
+    ]
   );
 
   const week = Array.from({ length: 7 }, (_, i) => {
@@ -48,7 +73,8 @@ export function CalendarView() {
     return { date, blocks, deadlines, isToday: date.toDateString() === now.toDateString() };
   });
 
-  const hours = Array.from({ length: DAY_END - DAY_START }, (_, i) => DAY_START + i);
+  const hours = Array.from({ length: gridEnd - gridStart }, (_, i) => gridStart + i);
+  const gridHeight = hours.length * HOUR_PX;
   const label = `${start.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${new Date(start.getTime() + 6 * 864e5).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 
   return (
@@ -60,16 +86,26 @@ export function CalendarView() {
         </div>
         <div className="ml-auto flex items-center gap-2">
           <div className="flex items-center gap-1">
-            <button onClick={() => setWeekOffset((w) => w - 1)} className="grid h-8 w-8 place-items-center rounded-lg text-subtle transition hover:text-fg">
+            <button
+              type="button"
+              aria-label="Previous week"
+              onClick={() => setWeekOffset((w) => w - 1)}
+              className="grid h-8 w-8 place-items-center rounded-lg text-subtle transition hover:text-fg"
+            >
               <ChevronLeft className="h-4 w-4" />
             </button>
             <span className="min-w-36 text-center text-sm font-semibold text-fg">{label}</span>
-            <button onClick={() => setWeekOffset((w) => w + 1)} className="grid h-8 w-8 place-items-center rounded-lg text-subtle transition hover:text-fg">
+            <button
+              type="button"
+              aria-label="Next week"
+              onClick={() => setWeekOffset((w) => w + 1)}
+              className="grid h-8 w-8 place-items-center rounded-lg text-subtle transition hover:text-fg"
+            >
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
           {weekOffset !== 0 && (
-            <button onClick={() => setWeekOffset(0)} className="text-xs text-brand hover:underline">
+            <button type="button" onClick={() => setWeekOffset(0)} className="text-xs text-brand hover:underline">
               This week
             </button>
           )}
@@ -94,9 +130,9 @@ export function CalendarView() {
         <div className="overflow-x-auto">
           <div className="grid grid-cols-[3rem_repeat(7,1fr)]" style={{ minWidth: 720 }}>
             {/* hour gutter */}
-            <div className="relative" style={{ height: hours.length * HOUR_PX }}>
+            <div className="relative" style={{ height: gridHeight }}>
               {hours.map((h) => (
-                <div key={h} className="absolute right-2 -translate-y-1/2 font-mono text-[10px] tabular-nums text-subtle" style={{ top: (h - DAY_START) * HOUR_PX }}>
+                <div key={h} className="absolute right-2 -translate-y-1/2 font-mono text-[10px] tabular-nums text-subtle" style={{ top: (h - gridStart) * HOUR_PX }}>
                   {h % 12 === 0 ? 12 : h % 12}{h < 12 ? "a" : "p"}
                 </div>
               ))}
@@ -104,51 +140,65 @@ export function CalendarView() {
 
             {/* day columns */}
             {week.map((d) => (
-              <div key={d.date.toISOString()} className={cn("relative border-l border-border", d.isToday && "bg-brand/[0.04]")} style={{ height: hours.length * HOUR_PX }}>
+              <div key={d.date.toISOString()} className={cn("relative border-l border-border", d.isToday && "bg-brand/[0.04]")} style={{ height: gridHeight }}>
                 {hours.map((h) => (
-                  <div key={h} className="absolute inset-x-0 border-t border-border/50" style={{ top: (h - DAY_START) * HOUR_PX }} />
+                  <div key={h} className="absolute inset-x-0 border-t border-border/50" style={{ top: (h - gridStart) * HOUR_PX }} />
                 ))}
 
                 {d.blocks.filter((b) => b.kind !== "buffer").map((b) => {
-                  const top = pos(b.start);
-                  const height = Math.max(18, pos(b.end) - top);
-                  return (
-                    <div
-                      key={b.id}
-                      onClick={() => {
-                        if (b.taskId) {
-                          const task = tasksDerived.find((t) => t.id === b.taskId);
-                          if (task) setEditingTask(task);
-                        }
-                      }}
-                      className={cn(
-                        "absolute inset-x-1 overflow-hidden rounded-lg border px-1.5 py-1", 
-                        BLOCK_STYLE[b.kind], 
-                        b.rescue && "border-critical/50 bg-critical/15",
-                        b.taskId && "cursor-pointer hover:opacity-80 transition-opacity"
-                      )}
-                      style={{ top: top + 1, height: height - 2 }}
-                    >
+                  const top = Math.min(pos(b.start), Math.max(0, gridHeight - 18));
+                  const height = Math.max(18, Math.min(gridHeight - top, pos(b.end) - top));
+                  const content = (
+                    <>
                       <div className="truncate text-[10px] font-medium leading-tight">{b.title}</div>
                       {height > 30 && <div className="truncate font-mono text-[9px] tabular-nums text-subtle">{formatTime(b.start)}</div>}
+                    </>
+                  );
+                  const blockClass = cn(
+                    "absolute inset-x-1 overflow-hidden rounded-lg border px-1.5 py-1 text-left",
+                    BLOCK_STYLE[b.kind],
+                    b.rescue && "border-critical/50 bg-critical/15"
+                  );
+                  if (b.taskId) {
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => {
+                          const task = tasksDerived.find((t) => t.id === b.taskId);
+                          if (task) setEditingTask(task);
+                        }}
+                        aria-label={`Edit task ${b.title}`}
+                        className={cn(blockClass, "cursor-pointer transition-opacity hover:opacity-80")}
+                        style={{ top: top + 1, height: height - 2 }}
+                      >
+                        {content}
+                      </button>
+                    );
+                  }
+                  return (
+                    <div key={b.id} className={blockClass} style={{ top: top + 1, height: height - 2 }}>
+                      {content}
                     </div>
                   );
                 })}
 
                 {/* deadline markers */}
                 {d.deadlines.map((t) => (
-                  <div 
-                    key={t.id} 
+                  <button
+                    key={t.id}
+                    type="button"
                     onClick={() => {
-                      const derived = tasksDerived.find(td => td.id === t.id);
+                      const derived = tasksDerived.find((td) => td.id === t.id);
                       if (derived) setEditingTask(derived);
                     }}
-                    className="absolute inset-x-0 z-10 flex cursor-pointer items-center gap-1 hover:opacity-80 transition-opacity" 
-                    style={{ top: pos(t.deadline) }}
+                    aria-label={`Edit task ${t.title}, due ${formatTime(t.deadline)}`}
+                    className="absolute inset-x-0 z-10 flex w-full cursor-pointer items-center gap-1 text-left transition-opacity hover:opacity-80"
+                    style={{ top: Math.min(gridHeight - 14, pos(t.deadline)) }}
                   >
                     <span className="h-px flex-1 bg-critical/60" />
-                    <span className="rounded bg-critical/20 px-1 text-[8px] font-medium text-critical">⚑ {t.title.slice(0, 10)}</span>
-                  </div>
+                    <span className="max-w-full truncate rounded bg-critical/20 px-1 text-[8px] font-medium text-critical">⚑ {t.title.slice(0, 10)}</span>
+                  </button>
                 ))}
               </div>
             ))}
@@ -172,7 +222,7 @@ export function CalendarView() {
   function pos(iso: string) {
     const d = new Date(iso);
     const h = d.getHours() + d.getMinutes() / 60;
-    return Math.max(0, (h - DAY_START) * HOUR_PX);
+    return Math.min(gridHeight, Math.max(0, (h - gridStart) * HOUR_PX));
   }
 }
 
@@ -183,7 +233,7 @@ function toBlock(e: { id: string; title: string; start: string; end: string }): 
 function Legend({ color, label }: { color: string; label: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className={cn("h-2.5 w-2.5 rounded-sm", color)} />
+      <span className={cn("h-2.5 w-2.5 rounded-sm", color)} aria-hidden="true" />
       {label}
     </span>
   );

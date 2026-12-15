@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import {
   Area,
   AreaChart,
@@ -21,14 +22,14 @@ import { CATEGORY_META } from "@/lib/ui-maps";
 import { cn } from "@/lib/utils";
 
 const PIE_COLORS = [
-  "#3B82F6",
-  "#38BDF8",
-  "#10B981",
-  "#F59E0B",
-  "#F43F5E",
-  "#60A5FA",
-  "#34D399",
-  "#64748B",
+  "var(--color-brand)",
+  "var(--color-brand-2)",
+  "var(--color-low)",
+  "var(--color-high)",
+  "var(--color-critical)",
+  "var(--color-medium)",
+  "var(--color-success)",
+  "var(--color-subtle)",
 ];
 
 function DarkTooltip({
@@ -58,6 +59,7 @@ function DarkTooltip({
 
 export function AnalyticsView() {
   const { history, tasks, activity } = useStore();
+  const trendGradientId = `analytics-trend-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const s = summarizeAnalytics(history, tasks, activity);
 
   const trend = history.map((d) => ({ date: d.date.slice(5), score: d.score }));
@@ -118,89 +120,115 @@ export function AnalyticsView() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="glass card-sheen rounded-2xl p-5 lg:col-span-2">
-          <p className="mb-3 font-display text-sm font-semibold text-fg">Productivity trend · 21 days</p>
-          <div className="h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trend} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
-                <defs>
-                  <linearGradient id="aGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#3B82F6" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="#3B82F6" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="#222938" strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 10, fill: "#64748B" }}
-                  axisLine={false}
-                  tickLine={false}
-                  interval={3}
-                />
-                <YAxis
-                  domain={[30, 100]}
-                  tick={{ fontSize: 10, fill: "#64748B" }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip content={<DarkTooltip unit=" pts" />} />
-                <Area type="monotone" dataKey="score" stroke="#3B82F6" strokeWidth={2} fill="url(#aGrad)" />
-              </AreaChart>
-            </ResponsiveContainer>
+          <p className="mb-3 font-display text-lg leading-none tracking-tight text-fg">Productivity trend · 21 days</p>
+          <div
+            className="h-56"
+            role="img"
+            aria-label={trend.length > 0 ? "Productivity score trend over the last 21 days" : "No productivity history yet"}
+          >
+            {trend.length === 0 ? (
+              <ChartEmpty>No productivity history yet — complete a few tasks to see your trend.</ChartEmpty>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trend} margin={{ top: 4, right: 18, bottom: 0, left: -20 }}>
+                  <defs>
+                    <linearGradient id={trendGradientId} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="var(--color-brand)" stopOpacity={0.35} />
+                      <stop offset="100%" stopColor="var(--color-brand)" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 10, fill: "var(--color-subtle)" }}
+                    axisLine={false}
+                    tickLine={false}
+                    interval={3}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tick={{ fontSize: 10, fill: "var(--color-subtle)" }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+                  <Tooltip content={<DarkTooltip unit=" pts" />} />
+                  <Area type="monotone" dataKey="score" stroke="var(--color-brand)" strokeWidth={2} fill={`url(#${trendGradientId})`} />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
         <div className="glass card-sheen rounded-2xl p-5">
-          <p className="mb-3 font-display text-sm font-semibold text-fg">Work by category</p>
-          <div className="h-44">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={byCat}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={44}
-                  outerRadius={68}
-                  paddingAngle={3}
-                  stroke="none"
-                >
-                  {byCat.map((_, i) => (
-                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip content={<DarkTooltip unit=" tasks" />} />
-              </PieChart>
-            </ResponsiveContainer>
+          <p className="mb-3 font-display text-lg leading-none tracking-tight text-fg">Work by category</p>
+          <div
+            className="h-44"
+            role="img"
+            aria-label={byCat.length > 0 ? "Distribution of tasks by category" : "No tasks by category yet"}
+          >
+            {byCat.length === 0 ? (
+              <ChartEmpty>No tasks yet — add one to see your category split.</ChartEmpty>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={byCat}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius={44}
+                    outerRadius={68}
+                    paddingAngle={3}
+                    stroke="none"
+                  >
+                    {byCat.map((_, i) => (
+                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<DarkTooltip unit=" tasks" />} />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </div>
-          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-            {byCat.map((c, i) => (
-              <span key={c.name} className="inline-flex items-center gap-1.5 text-[11px] text-muted">
-                <span className="h-2 w-2 rounded-full" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
-                {CATEGORY_META[c.name as keyof typeof CATEGORY_META]?.label ?? c.name}
-              </span>
-            ))}
-          </div>
+          {byCat.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+              {byCat.map((c, i) => (
+                <span key={c.name} className="inline-flex items-center gap-1.5 text-[11px] text-muted">
+                  <span className="h-2 w-2 rounded-full" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
+                  {CATEGORY_META[c.name as keyof typeof CATEGORY_META]?.label ?? c.name}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="glass card-sheen rounded-2xl p-5 lg:col-span-2">
-          <p className="mb-3 font-display text-sm font-semibold text-fg">Focus hours · last 14 days</p>
-          <div className="h-48">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={focus} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
-                <CartesianGrid stroke="#222938" strokeDasharray="3 3" vertical={false} />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 10, fill: "#64748B" }}
-                  axisLine={false}
-                  tickLine={false}
-                  interval={1}
-                />
-                <YAxis tick={{ fontSize: 10, fill: "#64748B" }} axisLine={false} tickLine={false} />
-                <Tooltip content={<DarkTooltip unit="h" />} cursor={{ fill: "#191F2B" }} />
-                <Bar dataKey="focus" fill="#10B981" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+          <p className="mb-3 font-display text-lg leading-none tracking-tight text-fg">Focus hours · last 14 days</p>
+          <div
+            className="h-48"
+            role="img"
+            aria-label={focus.length > 0 ? "Focus hours over the last 14 days" : "No focus history yet"}
+          >
+            {focus.length === 0 ? (
+              <ChartEmpty>No focus blocks logged yet — auto-plan a day to get started.</ChartEmpty>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={focus} margin={{ top: 4, right: 18, bottom: 0, left: -20 }}>
+                  <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 10, fill: "var(--color-subtle)" }}
+                    axisLine={false}
+                    tickLine={false}
+                    interval={1}
+                  />
+                  <YAxis tick={{ fontSize: 10, fill: "var(--color-subtle)" }} axisLine={false} tickLine={false} />
+                  <Tooltip content={<DarkTooltip unit="h" />} cursor={{ fill: "var(--color-surface-2)" }} />
+                  <Bar dataKey="focus" fill="var(--color-low)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
@@ -218,6 +246,14 @@ export function AnalyticsView() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function ChartEmpty({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="grid h-full place-items-center rounded-xl border border-dashed border-border px-4 text-center text-xs text-subtle">
+      {children}
     </div>
   );
 }

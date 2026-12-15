@@ -4,41 +4,92 @@ import * as React from "react";
 import Link from "next/link";
 import { CalendarCheck, Bell, Clock, BrainCircuit, User, Check, Zap } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { useAuthSession } from "@/components/providers/auth-provider";
 import { useStore } from "@/components/providers/demo-store";
-import { requestPushPermission } from "@/lib/firebase";
+import { pushPermissionState, requestPushPermission } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
+
+const subscribePermission = () => () => {};
+const getPermissionSnapshot = () => pushPermissionState();
+const getPermissionServerSnapshot = () => "default" as const;
 
 export function SettingsView() {
   const { user, isSignedIn } = useAuthSession();
-  const [notifs, setNotifs] = React.useState(false);
-  const [prefs, setPrefs] = React.useState({
-    smartReminders: true,
-    dailyBriefing: true,
-    weeklyReview: true,
-    deadlineAlerts: true,
-    energyAware: true,
-    autoReschedule: true,
-  });
+  const permission = React.useSyncExternalStore(
+    subscribePermission,
+    getPermissionSnapshot,
+    getPermissionServerSnapshot
+  );
+  const [notifGrantedLocally, setNotifGrantedLocally] = React.useState(false);
+  const notifs = permission === "granted" || notifGrantedLocally;
+  const [pushError, setPushError] = React.useState<string | null>(null);
 
   const { settings, updateSettings, syncCalendar, syncGoogleTasks } = useStore();
   const [isSyncing, setIsSyncing] = React.useState(false);
   const [isTasksSyncing, setIsTasksSyncing] = React.useState(false);
+  const [integrationError, setIntegrationError] = React.useState<string | null>(null);
 
   const calConnected = settings.calConnected;
   const tasksConnected = settings.tasksConnected;
-
-  const toggle = (k: keyof typeof prefs) => setPrefs((p) => ({ ...p, [k]: !p[k] }));
+  const endHourOptions = Array.from({ length: 8 }, (_, i) => i + 17).filter(
+    (h) => h > settings.dayStartHour
+  );
 
   async function handleEnableNotifs() {
-    if (notifs) {
-      setNotifs(false);
+    if (notifs) return;
+    setPushError(null);
+    try {
+      const status = await requestPushPermission();
+      if (status === "granted") {
+        setNotifGrantedLocally(true);
+      } else if (status === "denied") {
+        setPushError("Notifications are blocked in your browser settings.");
+      } else {
+        setPushError("Push notifications aren't supported in this browser.");
+      }
+    } catch {
+      setPushError("Couldn't request notification permission. Try again.");
+    }
+  }
+
+  async function handleCalendarSync() {
+    setIntegrationError(null);
+    if (calConnected) {
+      updateSettings({ calConnected: false });
       return;
     }
-    const status = await requestPushPermission();
-    if (status === "granted") setNotifs(true);
+    setIsSyncing(true);
+    try {
+      const ok = await syncCalendar();
+      if (ok) {
+        updateSettings({ calConnected: true });
+      } else {
+        setIntegrationError("Couldn't sync Google Calendar. Check your connection and try again.");
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  }
+
+  async function handleTasksSync() {
+    setIntegrationError(null);
+    if (tasksConnected) {
+      updateSettings({ tasksConnected: false });
+      return;
+    }
+    setIsTasksSyncing(true);
+    try {
+      const ok = await syncGoogleTasks();
+      if (ok) {
+        updateSettings({ tasksConnected: true });
+      } else {
+        setIntegrationError("Couldn't sync Google Tasks. Check your connection and try again.");
+      }
+    } finally {
+      setIsTasksSyncing(false);
+    }
   }
 
   return (
@@ -60,10 +111,8 @@ export function SettingsView() {
             </p>
           </div>
           {!isSignedIn && (
-            <Link href="/login">
-              <Button size="sm" variant="primary">
-                Sign In to Sync
-              </Button>
+            <Link href="/login" className={buttonVariants({ size: "sm", variant: "primary" })}>
+              Sign In to Sync
             </Link>
           )}
         </div>
@@ -82,16 +131,7 @@ export function SettingsView() {
             size="sm"
             variant={calConnected ? "secondary" : "primary"}
             disabled={isSyncing}
-            onClick={async () => {
-              if (calConnected) {
-                updateSettings({ calConnected: false });
-              } else {
-                setIsSyncing(true);
-                await syncCalendar();
-                updateSettings({ calConnected: true });
-                setIsSyncing(false);
-              }
-            }}
+            onClick={() => void handleCalendarSync()}
           >
             {isSyncing ? (
               "Syncing..."
@@ -112,16 +152,7 @@ export function SettingsView() {
             size="sm"
             variant={tasksConnected ? "secondary" : "primary"}
             disabled={isTasksSyncing}
-            onClick={async () => {
-              if (tasksConnected) {
-                updateSettings({ tasksConnected: false });
-              } else {
-                setIsTasksSyncing(true);
-                await syncGoogleTasks();
-                updateSettings({ tasksConnected: true });
-                setIsTasksSyncing(false);
-              }
-            }}
+            onClick={() => void handleTasksSync()}
           >
             {isTasksSyncing ? (
               "Syncing..."
@@ -135,16 +166,26 @@ export function SettingsView() {
           </Button>
         </Row>
         <Row title="Push notifications" desc="Get Pulse nudges on your devices.">
-          <Button size="sm" variant={notifs ? "secondary" : "primary"} onClick={() => void handleEnableNotifs()}>
-            {notifs ? (
-              <>
-                <Check className="h-4 w-4" /> Enabled
-              </>
-            ) : (
-              "Enable"
-            )}
-          </Button>
+          {notifs ? (
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-border-strong bg-surface px-3 text-xs font-medium text-fg">
+              <Check className="h-4 w-4 text-success" /> Enabled
+            </span>
+          ) : (
+            <Button size="sm" variant="primary" onClick={() => void handleEnableNotifs()}>
+              Enable
+            </Button>
+          )}
         </Row>
+        {integrationError && (
+          <p role="alert" className="text-xs text-critical">
+            {integrationError}
+          </p>
+        )}
+        {pushError && (
+          <p role="alert" className="text-xs text-critical">
+            {pushError}
+          </p>
+        )}
       </Section>
 
       <Section icon={Clock} title="Working hours">
@@ -153,7 +194,15 @@ export function SettingsView() {
             <span className="mb-1.5 block text-xs">Day starts</span>
             <Select
               value={settings.dayStartHour.toString()}
-              onChange={(e) => updateSettings({ dayStartHour: Number(e.target.value) })}
+              onChange={(e) => {
+                const dayStartHour = Number(e.target.value);
+                updateSettings({
+                  dayStartHour,
+                  ...(settings.dayEndHour <= dayStartHour
+                    ? { dayEndHour: Math.max(17, dayStartHour + 1) }
+                    : {}),
+                });
+              }}
             >
               {Array.from({ length: 12 }, (_, i) => i + 5).map((h) => (
                 <option key={h} value={h}>
@@ -165,10 +214,17 @@ export function SettingsView() {
           <label className="text-sm text-muted">
             <span className="mb-1.5 block text-xs">Day ends</span>
             <Select
-              value={settings.dayEndHour.toString()}
-              onChange={(e) => updateSettings({ dayEndHour: Number(e.target.value) })}
+              value={
+                settings.dayEndHour > settings.dayStartHour
+                  ? settings.dayEndHour.toString()
+                  : String(endHourOptions[0] ?? 17)
+              }
+              onChange={(e) => {
+                const dayEndHour = Number(e.target.value);
+                if (dayEndHour > settings.dayStartHour) updateSettings({ dayEndHour });
+              }}
             >
-              {Array.from({ length: 8 }, (_, i) => i + 17).map((h) => (
+              {endHourOptions.map((h) => (
                 <option key={h} value={h}>
                   {h}:00
                 </option>
@@ -183,26 +239,26 @@ export function SettingsView() {
         <ToggleRow
           label="Smart reminders"
           desc="Context-aware nudges, not just “due tomorrow”."
-          checked={prefs.smartReminders}
-          onChange={() => toggle("smartReminders")}
+          checked={settings.smartReminders}
+          onChange={() => updateSettings({ smartReminders: !settings.smartReminders })}
         />
         <ToggleRow
           label="Daily briefing"
           desc="A morning summary of your day."
-          checked={prefs.dailyBriefing}
-          onChange={() => toggle("dailyBriefing")}
+          checked={settings.dailyBriefing}
+          onChange={() => updateSettings({ dailyBriefing: !settings.dailyBriefing })}
         />
         <ToggleRow
           label="Weekly review"
           desc="Sunday recap + next week's plan."
-          checked={prefs.weeklyReview}
-          onChange={() => toggle("weeklyReview")}
+          checked={settings.weeklyReview}
+          onChange={() => updateSettings({ weeklyReview: !settings.weeklyReview })}
         />
         <ToggleRow
           label="Deadline risk alerts"
           desc="Warn me when a deadline hits high risk."
-          checked={prefs.deadlineAlerts}
-          onChange={() => toggle("deadlineAlerts")}
+          checked={settings.deadlineAlerts}
+          onChange={() => updateSettings({ deadlineAlerts: !settings.deadlineAlerts })}
         />
       </Section>
 
@@ -230,14 +286,14 @@ export function SettingsView() {
         <ToggleRow
           label="Energy-aware scheduling"
           desc="Put hard tasks in your peak-focus windows."
-          checked={prefs.energyAware}
-          onChange={() => toggle("energyAware")}
+          checked={settings.energyAware}
+          onChange={() => updateSettings({ energyAware: !settings.energyAware })}
         />
         <ToggleRow
           label="Auto-reschedule"
           desc="Let Pulse move slipped tasks automatically."
-          checked={prefs.autoReschedule}
-          onChange={() => toggle("autoReschedule")}
+          checked={settings.autoReschedule}
+          onChange={() => updateSettings({ autoReschedule: !settings.autoReschedule })}
         />
       </Section>
     </div>
@@ -298,7 +354,7 @@ function ToggleRow({
         <p className="text-sm font-medium text-fg">{label}</p>
         <p className="text-xs text-subtle">{desc}</p>
       </div>
-      <Switch checked={checked} onChange={onChange} />
+      <Switch checked={checked} onChange={onChange} aria-label={label} />
     </div>
   );
 }

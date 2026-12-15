@@ -23,6 +23,11 @@ export function fcmConfigured(): boolean {
  * Request notification permission. Registers the FCM service worker when
  * configured; otherwise just uses the native permission prompt.
  */
+export function pushPermissionState(): "granted" | "denied" | "default" | "unsupported" {
+  if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
+  return Notification.permission;
+}
+
 export async function requestPushPermission(): Promise<"granted" | "denied" | "unsupported"> {
   if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
 
@@ -47,6 +52,10 @@ export async function requestPushPermission(): Promise<"granted" | "denied" | "u
 export function showLocalNotification(title: string, body: string) {
   if (typeof window === "undefined" || !("Notification" in window)) return;
   if (Notification.permission === "granted") {
-    new Notification(title, { body, icon: "/icon.png" });
+    try {
+      new Notification(title, { body, icon: "/icon.png" });
+    } catch {
+      /* Notification constructor can be unavailable in some mobile browsers */
+    }
   }
 }

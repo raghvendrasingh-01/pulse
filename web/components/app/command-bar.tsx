@@ -40,30 +40,50 @@ export function CommandBar() {
   const [aiReply, setAiReply] = React.useState<string | null>(null);
   const [aiLoading, setAiLoading] = React.useState(false);
   const [feedback, setFeedback] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const dismissTimerRef = React.useRef<number | null>(null);
+  const requestIdRef = React.useRef(0);
+  const previouslyFocusedRef = React.useRef<HTMLElement | null>(null);
+
+  const clearDismissTimer = React.useCallback(() => {
+    if (dismissTimerRef.current !== null) {
+      window.clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = null;
+    }
+  }, []);
 
   const closeBar = React.useCallback(() => {
+    clearDismissTimer();
+    requestIdRef.current += 1;
     setOpen(false);
     setQuery("");
     setSelectedIndex(0);
     setAiReply(null);
+    setAiLoading(false);
     setFeedback(null);
-  }, []);
+    setError(null);
+  }, [clearDismissTimer]);
+
+  const scheduleClose = React.useCallback(
+    (ms: number) => {
+      clearDismissTimer();
+      dismissTimerRef.current = window.setTimeout(closeBar, ms);
+    },
+    [clearDismissTimer, closeBar]
+  );
+
+  React.useEffect(() => () => clearDismissTimer(), [clearDismissTimer]);
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((prev) => {
-          if (prev) {
-            setQuery("");
-            setSelectedIndex(0);
-            setAiReply(null);
-            setFeedback(null);
-          }
-          return !prev;
-        });
-      } else if (e.key === "Escape") {
+        if (open) closeBar();
+        else setOpen(true);
+      } else if (e.key === "Escape" && open) {
+        e.preventDefault();
+        e.stopPropagation();
         closeBar();
       }
     };
@@ -75,20 +95,27 @@ export function CommandBar() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("pulse:open-command-bar", onOpenEvent);
     };
-  }, [closeBar]);
+  }, [open, closeBar]);
 
   React.useEffect(() => {
-    if (open) {
-      const t = setTimeout(() => inputRef.current?.focus(), 20);
-      return () => clearTimeout(t);
-    }
+    if (!open) return;
+    previouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const t = window.setTimeout(() => inputRef.current?.focus(), 20);
+    return () => {
+      window.clearTimeout(t);
+      document.body.style.overflow = prevOverflow;
+      const prev = previouslyFocusedRef.current;
+      if (prev && prev.isConnected) prev.focus({ preventScroll: true });
+    };
   }, [open]);
 
   const trimmed = query.trim();
 
   const navMatches = React.useMemo(() => {
-    const items = NAV_ITEMS.filter((item) => item.href !== "/settings");
-    if (!trimmed) return items;
+    if (!trimmed) return NAV_ITEMS;
     const q = trimmed.toLowerCase();
     return NAV_ITEMS.filter((item) => item.label.toLowerCase().includes(q));
   }, [trimmed]);
@@ -111,22 +138,30 @@ export function CommandBar() {
         createdAt: new Date().toISOString(),
       };
       addTask(newTask);
+      setError(null);
       setFeedback(`Added "${clean}"`);
       setQuery("");
-      setTimeout(() => closeBar(), 650);
+      scheduleClose(650);
     },
-    [addTask, now, closeBar]
+    [addTask, now, scheduleClose]
   );
 
   const handleAutoSchedule = React.useCallback(async () => {
-    await autoPlanDay();
-    setFeedback("Day auto-scheduled around your calendar");
-    setTimeout(() => closeBar(), 700);
-  }, [autoPlanDay, closeBar]);
+    setError(null);
+    try {
+      await autoPlanDay();
+      setFeedback("Day auto-scheduled around your calendar");
+      scheduleClose(700);
+    } catch {
+      setError("Couldn't auto-schedule your day. Try again.");
+    }
+  }, [autoPlanDay, scheduleClose]);
 
   const handleAskAi = React.useCallback(
     async (question: string) => {
       if (!question.trim() || aiLoading) return;
+      const requestId = requestIdRef.current;
+      setError(null);
       setAiLoading(true);
       setAiReply(null);
       try {
@@ -134,6 +169,7 @@ export function CommandBar() {
           { message: question.trim(), tasks: tasksDerived, events, now },
           getToken
         );
+        if (requestId !== requestIdRef.current) return;
         setAiReply(res.reply);
         pushChat({
           id: `u-cmd-${Date.now()}`,
@@ -147,8 +183,11 @@ export function CommandBar() {
           content: res.reply,
           at: new Date().toISOString(),
         });
+      } catch {
+        if (requestId !== requestIdRef.current) return;
+        setError("Pulse couldn't answer that right now. Try again.");
       } finally {
-        setAiLoading(false);
+        if (requestId === requestIdRef.current) setAiLoading(false);
       }
     },
     [aiLoading, tasksDerived, events, now, getToken, pushChat]
@@ -160,59 +199,62 @@ export function CommandBar() {
     hint?: string;
     icon: React.ComponentType<{ className?: string }>;
     tone?: string;
-    run: () => void | Promise<void>;
   };
 
-  const actions = React.useMemo<CommandAction[]>(() => {
-    const list: CommandAction[] = [];
+  const actions: CommandAction[] = [];
 
-    if (trimmed.length >= 2) {
-      list.push({
-        id: "quick-add",
-        label: `Quick-add task: "${trimmed}"`,
-        hint: "Due in 24h · 1h est",
-        icon: Plus,
-        tone: "text-brand-2",
-        run: () => handleQuickAdd(trimmed),
-      });
-      list.push({
-        id: "ask-ai",
-        label: `Ask Pulse AI: "${trimmed}"`,
-        hint: "Instant briefing",
-        icon: Sparkles,
-        tone: "text-brand",
-        run: () => handleAskAi(trimmed),
-      });
-    }
-
-    list.push({
-      id: "auto-schedule",
-      label: "Auto-Schedule Day",
-      hint: "Optimize focus blocks",
-      icon: CalendarCheck2,
-      tone: "text-low",
-      run: handleAutoSchedule,
+  if (trimmed.length >= 2) {
+    actions.push({
+      id: "quick-add",
+      label: `Quick-add task: "${trimmed}"`,
+      hint: "Due in 24h · 1h est",
+      icon: Plus,
+      tone: "text-brand-2",
     });
+    actions.push({
+      id: "ask-ai",
+      label: `Ask Pulse AI: "${trimmed}"`,
+      hint: "Instant briefing",
+      icon: Sparkles,
+      tone: "text-brand",
+    });
+  }
 
-    for (const nav of navMatches) {
-      list.push({
-        id: `nav-${nav.href}`,
-        label: `Go to ${nav.label}`,
-        hint: nav.href,
-        icon: nav.icon,
-        run: () => {
-          closeBar();
-          router.push(nav.href);
-        },
-      });
+  actions.push({
+    id: "auto-schedule",
+    label: "Auto-Schedule Day",
+    hint: "Optimize focus blocks",
+    icon: CalendarCheck2,
+    tone: "text-low",
+  });
+
+  for (const nav of navMatches) {
+    actions.push({
+      id: `nav-${nav.href}`,
+      label: `Go to ${nav.label}`,
+      hint: nav.href,
+      icon: nav.icon,
+    });
+  }
+
+  function runAction(action: CommandAction) {
+    if (action.id === "quick-add") {
+      handleQuickAdd(trimmed);
+    } else if (action.id === "ask-ai") {
+      void handleAskAi(trimmed);
+    } else if (action.id === "auto-schedule") {
+      void handleAutoSchedule();
+    } else if (action.id.startsWith("nav-")) {
+      const href = action.id.slice(4);
+      closeBar();
+      router.push(href);
     }
-
-    return list;
-  }, [trimmed, navMatches, handleQuickAdd, handleAskAi, handleAutoSchedule, router, closeBar]);
+  }
 
   const safeIndex = actions.length > 0 ? Math.min(selectedIndex, actions.length - 1) : 0;
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setSelectedIndex((i) => (actions.length ? (i + 1) % actions.length : 0));
@@ -222,7 +264,7 @@ export function CommandBar() {
     } else if (e.key === "Enter") {
       e.preventDefault();
       const target = actions[safeIndex];
-      if (target) void target.run();
+      if (target) runAction(target);
     }
   };
 
@@ -235,30 +277,39 @@ export function CommandBar() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={closeBar}
-            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+            aria-hidden="true"
+            className="fixed inset-0 bg-fg/40 backdrop-blur-sm"
           />
 
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Command bar"
             initial={{ opacity: 0, y: -12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-border-strong bg-bg-elevated shadow-2xl"
+            className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-border-strong bg-bg-elevated shadow-[0_30px_80px_-24px_rgba(25,21,16,0.5)]"
           >
             <div className="flex items-center gap-3 border-b border-border px-4 py-3">
               <Search className="h-4 w-4 shrink-0 text-brand" />
               <input
                 ref={inputRef}
                 value={query}
+                aria-label="Search views or ask Pulse AI"
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setSelectedIndex(0);
+                  setAiReply(null);
+                  setFeedback(null);
+                  setError(null);
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder="Jump to a view, quick-add a task, or ask Pulse AI..."
                 className="flex-1 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
               />
               <button
+                type="button"
                 onClick={closeBar}
                 className="grid h-7 w-7 place-items-center rounded-lg text-subtle hover:bg-surface hover:text-fg"
                 aria-label="Close command bar"
@@ -268,9 +319,22 @@ export function CommandBar() {
             </div>
 
             {feedback && (
-              <div className="flex items-center gap-2 border-b border-border bg-low/10 px-4 py-2 text-xs font-medium text-low">
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-center gap-2 border-b border-border bg-low/10 px-4 py-2 text-xs font-medium text-low"
+              >
                 <Check className="h-3.5 w-3.5" />
                 {feedback}
+              </div>
+            )}
+
+            {error && (
+              <div
+                role="alert"
+                className="border-b border-border bg-critical/10 px-4 py-2 text-xs font-medium text-critical"
+              >
+                {error}
               </div>
             )}
 
@@ -282,6 +346,7 @@ export function CommandBar() {
                   </span>
                   {aiReply && (
                     <button
+                      type="button"
                       onClick={() => {
                         closeBar();
                         router.push("/chat");
@@ -313,8 +378,9 @@ export function CommandBar() {
                 return (
                   <button
                     key={action.id}
+                    type="button"
                     onMouseEnter={() => setSelectedIndex(idx)}
-                    onClick={() => void action.run()}
+                    onClick={() => runAction(action)}
                     className={cn(
                       "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors",
                       active ? "bg-surface-2 text-fg" : "text-muted hover:bg-surface"
@@ -338,6 +404,7 @@ export function CommandBar() {
                 <span>Esc Close</span>
               </div>
               <button
+                type="button"
                 onClick={() => {
                   closeBar();
                   router.push("/planner");

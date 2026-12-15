@@ -4,11 +4,11 @@ import { cn } from "@/lib/utils";
 import type { Priority } from "@/lib/types";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
+  "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase leading-4 tracking-[0.08em]",
   {
     variants: {
       tone: {
-        neutral: "border-border bg-surface text-muted",
+        neutral: "border-border bg-bg-elevated text-muted",
         brand: "border-brand/30 bg-brand/10 text-brand",
         critical: "border-critical/30 bg-critical/10 text-critical",
         high: "border-high/30 bg-high/10 text-high",

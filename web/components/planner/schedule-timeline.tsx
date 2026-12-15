@@ -98,7 +98,7 @@ function TimelineBlockRow({
         {isFocus && (
           <button
             type="button"
-            aria-label="Drag focus block"
+            aria-label={`Drag focus block: ${block.title}`}
             className="grid h-6 w-5 shrink-0 cursor-grab touch-none place-items-center rounded text-subtle transition hover:bg-surface-2 hover:text-fg active:cursor-grabbing"
             {...attributes}
             {...listeners}
@@ -134,7 +134,10 @@ function TimelineBlockRow({
 
           {isFocus && (
             <button
+              type="button"
               onClick={() => onPinToggle(block)}
+              aria-label={block.pinned ? `Unpin ${block.title}` : `Pin ${block.title}`}
+              aria-pressed={!!block.pinned}
               className={cn(
                 "grid h-7 w-7 place-items-center rounded-lg transition hover:bg-surface-2",
                 block.pinned ? "text-brand-2" : "text-subtle hover:text-fg"

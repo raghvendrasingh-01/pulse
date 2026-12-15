@@ -121,13 +121,15 @@ function SortableItem({
     >
       <button
         type="button"
-        className="cursor-grab touch-none p-0.5 text-subtle hover:text-fg"
+        aria-label={`Reorder ${subtask.title}`}
+        className="cursor-grab touch-none rounded p-0.5 text-subtle transition hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
         {...attributes}
         {...listeners}
       >
         <GripVertical className="h-3.5 w-3.5" />
       </button>
       <input
+        aria-label="Subtask title"
         value={subtask.title}
         onChange={(e) => onUpdate(subtask.id, e.target.value)}
         className={cn(
@@ -137,8 +139,9 @@ function SortableItem({
       />
       <button
         onClick={() => onRemove(subtask.id)}
-        className="p-0.5 text-subtle hover:text-critical"
+        className="rounded p-0.5 text-subtle transition hover:text-critical"
         type="button"
+        aria-label={`Remove ${subtask.title}`}
       >
         <X className="h-3.5 w-3.5" />
       </button>

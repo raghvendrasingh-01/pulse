@@ -21,7 +21,7 @@ import { RadialGauge } from "@/components/ui/radial-gauge";
 import { useStore } from "@/components/providers/demo-store";
 import { analyzeTask, type TaskDraft } from "@/lib/intelligence";
 import type { Category, Difficulty, Task, Subtask } from "@/lib/types";
-import { formatDuration, cn } from "@/lib/utils";
+import { formatDuration, cn, toDateTimeLocal, fromDateTimeLocal } from "@/lib/utils";
 import { SubtaskEditor } from "./subtask-editor";
 import { useAuthSession, useAuthToken } from "@/components/providers/auth-provider";
 import { apiFetch } from "@/lib/api-client";
@@ -56,7 +56,7 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
   const [difficulty, setDifficulty] = React.useState<Difficulty>(task.difficulty);
   const [estimate, setEstimate] = React.useState(task.estimateMin);
   const [deadline, setDeadline] = React.useState(
-    task.deadline ? new Date(task.deadline).toISOString().slice(0, 16) : ""
+    task.deadline ? toDateTimeLocal(task.deadline) : ""
   );
   const [deadlineMode, setDeadlineMode] = React.useState<"date" | "period">(
     task.deadlineMode || "date"
@@ -77,10 +77,12 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
   const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [llmAnalysis, setLlmAnalysis] = React.useState<LlmTaskAnalysis | null>(null);
   const [isAnalyzing, setIsAnalyzing] = React.useState(false);
+  const [aiError, setAiError] = React.useState<string | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const computedDeadline = React.useMemo(() => {
     if (deadlineMode === "date") {
-      return deadline ? new Date(deadline).toISOString() : "";
+      return deadline ? fromDateTimeLocal(deadline) : "";
     }
     const d = new Date(now);
     if (periodUnit === "days") d.setDate(d.getDate() + periodValue);
@@ -116,6 +118,7 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
   async function generateDescription() {
     if (!title.trim()) return;
     setIsGeneratingDesc(true);
+    setAiError(null);
     try {
       const res = await fetch("/api/generate-description", {
         method: "POST",
@@ -126,10 +129,11 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
           subtasks: editedSubtasks.map((s) => s.title),
         }),
       });
-      if (res.ok) {
-        const data = (await res.json()) as { description?: string };
-        if (data.description) setDescription(data.description);
-      }
+      if (!res.ok) throw new Error("Could not generate a description. Try again.");
+      const data = (await res.json()) as { description?: string };
+      if (data.description) setDescription(data.description);
+    } catch (e: unknown) {
+      setAiError(e instanceof Error ? e.message : "Could not generate a description.");
     } finally {
       setIsGeneratingDesc(false);
     }
@@ -138,6 +142,7 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
   async function analyzeWithAI() {
     if (!ready) return;
     setIsAnalyzing(true);
+    setAiError(null);
     try {
       const formData = new FormData();
       formData.append("title", title);
@@ -153,18 +158,19 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
         method: "POST",
         body: formData,
       });
-      if (res.ok) {
-        const data = (await res.json()) as LlmTaskAnalysis;
-        if (data.subtasks) {
-          data.subtasks = data.subtasks.map((s, i) => ({
-            ...s,
-            id: `sub-${i}-${Date.now()}`,
-            done: false,
-          }));
-        }
-        setLlmAnalysis(data);
-        setExcluded(new Set());
+      if (!res.ok) throw new Error("AI analysis failed. Try again.");
+      const data = (await res.json()) as LlmTaskAnalysis;
+      if (data.subtasks) {
+        data.subtasks = data.subtasks.map((s, i) => ({
+          ...s,
+          id: `sub-${i}-${Date.now()}`,
+          done: false,
+        }));
       }
+      setLlmAnalysis(data);
+      setExcluded(new Set());
+    } catch (e: unknown) {
+      setAiError(e instanceof Error ? e.message : "AI analysis failed.");
     } finally {
       setIsAnalyzing(false);
     }
@@ -363,14 +369,15 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
                 <FilePlus className="h-4 w-4" />
                 <span>Upload PDF or Images</span>
                 <input
+                  ref={fileInputRef}
                   type="file"
                   multiple
                   accept=".pdf,image/png,image/jpeg,image/webp,image/jpg"
                   className="hidden"
                   onChange={(e) => {
-                    if (e.target.files) {
-                      setNewFiles((prev) => [...prev, ...Array.from(e.target.files!)]);
-                    }
+                    const picked = e.target.files;
+                    if (picked) setNewFiles((prev) => [...prev, ...Array.from(picked)]);
+                    e.target.value = "";
                   }}
                 />
               </label>
@@ -386,7 +393,8 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
                       <button
                         type="button"
                         onClick={() => setExistingAttachments((prev) => prev.filter((u) => u !== url))}
-                        className="text-subtle hover:text-critical"
+                        className="rounded p-0.5 text-subtle transition hover:text-critical"
+                        aria-label={`Remove attachment ${url.split("/").pop() || ""}`}
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -401,7 +409,8 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
                       <button
                         type="button"
                         onClick={() => setNewFiles((prev) => prev.filter((_, idx) => idx !== i))}
-                        className="text-subtle hover:text-critical"
+                        className="rounded p-0.5 text-subtle transition hover:text-critical"
+                        aria-label={`Remove file ${file.name}`}
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -428,6 +437,11 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
               </Button>
             )}
           </div>
+          {aiError && (
+            <p role="alert" className="mb-2 rounded-lg border border-critical/30 bg-critical/8 px-2.5 py-1.5 text-xs text-critical">
+              {aiError}
+            </p>
+          )}
 
           {!llmAnalysis && !analysis ? (
             <div className="grid min-h-52 flex-1 place-items-center text-center">
@@ -532,7 +546,9 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
       </div>
 
       <div className="mt-6 flex items-center justify-between gap-2">
-        <div className="text-xs text-critical">{uploadError}</div>
+        <div className="text-xs text-critical" role="alert" aria-live="polite">
+          {uploadError}
+        </div>
         <div className="flex gap-2">
           <Button variant="ghost" onClick={onClose} disabled={isUploading}>
             Cancel

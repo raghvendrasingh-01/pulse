@@ -1,11 +1,12 @@
 import type { Habit, ProductivityDay, Task, ActivityItem } from "@/lib/types";
+import { dateKey } from "@/lib/utils";
 
 /**
  * Pure metric helpers for habits and analytics (no "AI", just math).
  */
 
 function ymd(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  return dateKey(d);
 }
 
 /** Is this date an "expected" day for the habit's cadence? */

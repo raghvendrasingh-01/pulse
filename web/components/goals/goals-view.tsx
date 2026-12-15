@@ -15,23 +15,26 @@ import type { Goal } from "@/lib/types";
 export function GoalsView() {
   const { goals, addGoal, toggleMilestone, now } = useStore();
   const [title, setTitle] = React.useState("");
+  const seqRef = React.useRef(0);
 
   const preview = title.trim().length > 2 ? suggestMilestones(title) : [];
 
   function create() {
     if (preview.length === 0) return;
+    seqRef.current += 1;
+    const stamp = `${Date.now()}-${seqRef.current}`;
     const totalWeeks = preview.reduce((s, m) => s + m.etaWeeks, 0);
     const target = new Date(now);
     target.setDate(target.getDate() + totalWeeks * 7);
     const goal: Goal = {
-      id: `g-${now.getTime()}`,
+      id: `g-${stamp}`,
       title: title.trim(),
       description: "AI-generated roadmap",
       targetDate: target.toISOString(),
       progress: 0,
       category: "project",
       milestones: preview.map((m, i) => ({
-        id: `gm-${i}-${now.getTime()}`,
+        id: `gm-${stamp}-${i}`,
         title: m.title,
         done: false,
         etaWeeks: m.etaWeeks,
@@ -52,17 +55,23 @@ export function GoalsView() {
         <div className="mb-3 flex items-center gap-1.5 text-xs font-medium text-brand-2">
           <Wand2 className="h-3.5 w-3.5" /> AI Goal Planner
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            create();
+          }}
+          className="flex flex-col gap-2 sm:flex-row"
+        >
           <Input
             placeholder="e.g. Crack a Google internship, get fit, launch my app…"
+            aria-label="Describe your goal"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && create()}
           />
-          <Button onClick={create} disabled={preview.length === 0} className="shrink-0">
+          <Button type="submit" disabled={preview.length === 0} className="shrink-0">
             <Sparkles className="h-4 w-4" /> Generate plan
           </Button>
-        </div>
+        </form>
 
         <AnimatePresence>
           {preview.length > 0 && (
@@ -90,6 +99,12 @@ export function GoalsView() {
         </AnimatePresence>
       </div>
 
+      {goals.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-border bg-bg/40 px-5 py-10 text-center text-sm text-subtle">
+          No goals yet — describe one above and Pulse will turn it into a milestone roadmap.
+        </div>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2">
         {goals.map((g) => {
           const meta = CATEGORY_META[g.category] ?? CATEGORY_META.other;
@@ -115,7 +130,9 @@ export function GoalsView() {
                 {g.milestones.map((m) => (
                   <button
                     key={m.id}
+                    type="button"
                     onClick={() => toggleMilestone(g.id, m.id)}
+                    aria-pressed={m.done}
                     className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm transition hover:bg-surface"
                   >
                     <span

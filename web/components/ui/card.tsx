@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-/** Premium glass card with an optional gradient hairline (`sheen`). */
+/** Editorial paper card with a soft top highlight (`sheen`). */
 export function Card({
   className,
   sheen = true,
@@ -9,11 +9,7 @@ export function Card({
 }: React.HTMLAttributes<HTMLDivElement> & { sheen?: boolean }) {
   return (
     <div
-      className={cn(
-        "glass rounded-2xl",
-        sheen && "card-sheen",
-        className
-      )}
+      className={cn("glass rounded-2xl", sheen && "card-sheen", className)}
       {...props}
     />
   );
@@ -24,7 +20,12 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
 }
 
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h3 className={cn("font-display text-sm font-semibold tracking-tight text-fg", className)} {...props} />;
+  return (
+    <h3
+      className={cn("font-display text-[17px] font-normal leading-tight tracking-tight text-fg", className)}
+      {...props}
+    />
+  );
 }
 
 export function CardDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {

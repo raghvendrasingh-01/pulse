@@ -37,6 +37,7 @@ export function CalendarPreview() {
         {days.map(({ d, isToday, evCount, dlCount }) => (
           <div
             key={d.toISOString()}
+            title={`${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} — ${evCount} event${evCount === 1 ? "" : "s"}, ${dlCount} deadline${dlCount === 1 ? "" : "s"}`}
             className={cn(
               "flex flex-col items-center gap-1 rounded-xl py-2",
               isToday ? "bg-brand/15 ring-1 ring-brand/30" : "bg-surface/40"
@@ -48,9 +49,12 @@ export function CalendarPreview() {
             <span className={cn("text-sm font-semibold", isToday ? "text-brand" : "text-fg")}>
               {d.getDate()}
             </span>
-            <span className="flex h-1.5 items-center gap-0.5">
+            <span className="flex h-1.5 items-center gap-0.5" aria-hidden="true">
               {evCount > 0 && <span className="h-1.5 w-1.5 rounded-full bg-medium" />}
               {dlCount > 0 && <span className="h-1.5 w-1.5 rounded-full bg-critical" />}
+            </span>
+            <span className="sr-only">
+              {evCount} event{evCount === 1 ? "" : "s"}, {dlCount} deadline{dlCount === 1 ? "" : "s"}
             </span>
           </div>
         ))}

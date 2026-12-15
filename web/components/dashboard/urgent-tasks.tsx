@@ -37,16 +37,27 @@ export function UrgentTasks() {
             return (
               <div
                 key={t.id}
+                role="button"
+                tabIndex={0}
+                aria-label={`Edit task ${t.title}`}
                 onClick={() => setEditingTask(t)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setEditingTask(t);
+                  }
+                }}
                 className="group flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-bg/60 px-3 py-2.5 transition-colors hover:bg-surface-2/60"
               >
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     completeTask(t.id);
                   }}
                   className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-border-strong text-transparent transition-all hover:border-success hover:text-success"
-                  aria-label="Complete task"
+                  aria-label={`Mark ${t.title} complete`}
                 >
                   <Check className="h-3.5 w-3.5" />
                 </button>

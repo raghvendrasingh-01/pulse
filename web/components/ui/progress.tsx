@@ -12,9 +12,15 @@ export function Progress({
 }) {
   const pct = clamp(value) * 100;
   return (
-    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-surface-2", className)}>
+    <div
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(pct)}
+      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-surface-2", className)}
+    >
       <div
-        className={cn("h-full rounded-full bg-gradient-to-r from-brand to-brand-2 transition-[width] duration-500", barClassName)}
+        className={cn("h-full rounded-full bg-gradient-to-r from-brand to-brand-3 transition-[width] duration-500", barClassName)}
         style={{ width: `${pct}%` }}
       />
     </div>

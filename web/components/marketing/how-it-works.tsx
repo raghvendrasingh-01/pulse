@@ -2,6 +2,7 @@
 
 import { PlugZap, Wand2, TrendingUp } from "lucide-react";
 import { Reveal } from "./reveal";
+import GlareHover from "@/components/reactbits/GlareHover";
 
 const STEPS = [
   {
@@ -26,33 +27,87 @@ const STEPS = [
 
 export function HowItWorks() {
   return (
-    <section id="how" className="relative px-4 py-24">
-      <div className="mx-auto max-w-6xl">
+    <section id="how" className="relative overflow-hidden bg-ink px-4 py-24 text-bg sm:py-28">
+      <div className="pointer-events-none absolute inset-0 bg-grid-ink opacity-60" aria-hidden="true" />
+      <div
+        className="pointer-events-none absolute -left-32 top-1/3 h-[420px] w-[420px] rounded-full bg-brand/20 blur-[110px]"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute -right-24 bottom-0 h-[360px] w-[360px] rounded-full bg-brand-2/20 blur-[100px]"
+        aria-hidden="true"
+      />
+
+      <div className="relative mx-auto max-w-7xl">
         <Reveal>
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-medium text-brand">How it works</p>
-            <h2 className="mt-3 font-display text-4xl font-bold tracking-tight text-fg sm:text-5xl">
-              From chaos to a plan in 60 seconds
-            </h2>
+          <div className="flex flex-col justify-between gap-6 border-t border-bg/15 pt-5 md:flex-row md:items-end">
+            <div>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-brand-bright">
+                02 / How it works
+              </p>
+              <h2 className="mt-3 max-w-3xl font-display text-4xl leading-[0.95] tracking-tight text-bg sm:text-6xl">
+                From chaos to a plan in <em className="text-brand-bright">60 seconds.</em>
+              </h2>
+            </div>
+            <p className="max-w-sm text-sm leading-relaxed text-bg/55 md:pb-1.5">
+              No brittle setup. Dump what’s in your head, connect a calendar if you like,
+              and let Pulse turn the noise into an ordered day.
+            </p>
           </div>
         </Reveal>
 
-        <div className="relative mt-14 grid gap-4 md:grid-cols-3">
-          {/* connecting line */}
-          <div className="pointer-events-none absolute inset-x-12 top-11 hidden h-px bg-gradient-to-r from-transparent via-border-strong to-transparent md:block" />
+        <div className="relative mt-12 grid gap-4 md:grid-cols-3">
+          <div
+            className="pointer-events-none absolute inset-x-10 top-[4.4rem] hidden h-px bg-gradient-to-r from-transparent via-bg/20 to-transparent md:block"
+            aria-hidden="true"
+          />
           {STEPS.map((s, i) => (
-            <Reveal key={s.step} i={i}>
-              <div className="card-sheen glass relative h-full rounded-3xl p-7 text-center">
-                <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-brand/20 to-brand-3/10 ring-1 ring-brand/20">
-                  <s.icon className="h-7 w-7 text-brand" />
+            <Reveal key={s.step} i={i} className="h-full">
+              <GlareHover
+                width="100%"
+                height="100%"
+                background="rgba(242, 237, 226, 0.045)"
+                borderColor="rgba(242, 237, 226, 0.14)"
+                borderRadius="16px"
+                glareColor="#FF7A4D"
+                glareOpacity={0.32}
+                glareAngle={-35}
+                glareSize={44}
+                variant="sheen"
+                blendMode="screen"
+                rimGlint
+                mode="hover"
+                transitionDuration={700}
+                className="h-full w-full"
+              >
+                <div className="relative flex h-full w-full flex-col items-start p-6 text-left sm:p-7">
+                  <div className="flex w-full items-start justify-between">
+                    <span className="relative z-10 grid h-14 w-14 place-items-center rounded-2xl border border-bg/15 bg-ink-2 text-brand-bright shadow-[3px_3px_0_0_rgba(255,122,77,0.3)]">
+                      <s.icon className="h-6 w-6" />
+                    </span>
+                    <span className="font-display text-[52px] leading-none tracking-tight text-bg/20">
+                      {s.step}
+                    </span>
+                  </div>
+                  <div className="mt-8 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-bright">
+                    Step {s.step}
+                  </div>
+                  <h3 className="mt-2 font-display text-[28px] leading-tight tracking-tight text-bg">
+                    {s.title}
+                  </h3>
+                  <p className="mt-2.5 text-sm leading-relaxed text-bg/60">{s.body}</p>
                 </div>
-                <div className="mt-4 font-mono text-xs text-subtle">{s.step}</div>
-                <h3 className="mt-1 font-display text-lg font-semibold text-fg">{s.title}</h3>
-                <p className="mt-2 text-sm text-muted">{s.body}</p>
-              </div>
+              </GlareHover>
             </Reveal>
           ))}
         </div>
+
+        <Reveal i={2}>
+          <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-bg/12 pt-5 font-mono text-[10px] uppercase tracking-[0.14em] text-bg/40">
+            <span>No credit card · Free for students · Your calendar stays yours</span>
+            <span className="text-bg/55">Average time to first plan: 41 seconds</span>
+          </div>
+        </Reveal>
       </div>
     </section>
   );

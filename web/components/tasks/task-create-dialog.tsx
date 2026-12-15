@@ -22,7 +22,7 @@ import { RadialGauge } from "@/components/ui/radial-gauge";
 import { useStore } from "@/components/providers/demo-store";
 import { analyzeTask, type TaskDraft } from "@/lib/intelligence";
 import type { Category, Difficulty, Task, Subtask } from "@/lib/types";
-import { formatDuration, cn } from "@/lib/utils";
+import { formatDuration, cn, fromDateTimeLocal, toDateTimeLocal } from "@/lib/utils";
 import { SubtaskEditor } from "./subtask-editor";
 import { useAuthSession, useAuthToken } from "@/components/providers/auth-provider";
 import { apiFetch } from "@/lib/api-client";
@@ -41,8 +41,7 @@ function defaultDeadline(now: Date): string {
   const d = new Date(now);
   d.setDate(d.getDate() + 1);
   d.setHours(18, 0, 0, 0);
-  const off = d.getTimezoneOffset();
-  return new Date(d.getTime() - off * 60000).toISOString().slice(0, 16);
+  return toDateTimeLocal(d);
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -77,11 +76,12 @@ function TaskCreateForm({ onClose }: { onClose: () => void }) {
   const [isGeneratingDesc, setIsGeneratingDesc] = React.useState(false);
   const [isUploading, setIsUploading] = React.useState(false);
   const [uploadError, setUploadError] = React.useState<string | null>(null);
+  const [aiError, setAiError] = React.useState<string | null>(null);
   const [manualSubtasks, setManualSubtasks] = React.useState<Subtask[]>([]);
 
   const computedDeadline = React.useMemo(() => {
     if (deadlineMode === "date") {
-      return deadline ? new Date(deadline).toISOString() : "";
+      return deadline ? fromDateTimeLocal(deadline) : "";
     }
     const d = new Date(now);
     if (periodUnit === "days") d.setDate(d.getDate() + periodValue);
@@ -108,6 +108,7 @@ function TaskCreateForm({ onClose }: { onClose: () => void }) {
   async function analyzeWithAI() {
     if (!ready) return;
     setIsAnalyzing(true);
+    setAiError(null);
     try {
       const formData = new FormData();
       formData.append("title", title);
@@ -123,18 +124,19 @@ function TaskCreateForm({ onClose }: { onClose: () => void }) {
         method: "POST",
         body: formData,
       });
-      if (res.ok) {
-        const data = (await res.json()) as LlmTaskAnalysis;
-        if (data.subtasks) {
-          data.subtasks = data.subtasks.map((s, i) => ({
-            ...s,
-            id: `sub-${i}-${Date.now()}`,
-            done: false,
-          }));
-        }
-        setLlmAnalysis(data);
-        setExcluded(new Set());
+      if (!res.ok) throw new Error("AI analysis failed. Try again.");
+      const data = (await res.json()) as LlmTaskAnalysis;
+      if (data.subtasks) {
+        data.subtasks = data.subtasks.map((s, i) => ({
+          ...s,
+          id: `sub-${i}-${Date.now()}`,
+          done: false,
+        }));
       }
+      setLlmAnalysis(data);
+      setExcluded(new Set());
+    } catch (e: unknown) {
+      setAiError(e instanceof Error ? e.message : "AI analysis failed.");
     } finally {
       setIsAnalyzing(false);
     }
@@ -143,6 +145,7 @@ function TaskCreateForm({ onClose }: { onClose: () => void }) {
   async function generateDescription() {
     if (!title.trim()) return;
     setIsGeneratingDesc(true);
+    setAiError(null);
     try {
       const res = await fetch("/api/generate-description", {
         method: "POST",
@@ -153,10 +156,11 @@ function TaskCreateForm({ onClose }: { onClose: () => void }) {
           subtasks: manualSubtasks.map((s) => s.title),
         }),
       });
-      if (res.ok) {
-        const data = (await res.json()) as { description?: string };
-        if (data.description) setDescription(data.description);
-      }
+      if (!res.ok) throw new Error("Could not generate a description. Try again.");
+      const data = (await res.json()) as { description?: string };
+      if (data.description) setDescription(data.description);
+    } catch (e: unknown) {
+      setAiError(e instanceof Error ? e.message : "Could not generate a description.");
     } finally {
       setIsGeneratingDesc(false);
     }
@@ -381,9 +385,9 @@ function TaskCreateForm({ onClose }: { onClose: () => void }) {
                   accept=".pdf,image/png,image/jpeg,image/webp,image/jpg"
                   className="hidden"
                   onChange={(e) => {
-                    if (e.target.files) {
-                      setFiles((prev) => [...prev, ...Array.from(e.target.files!)]);
-                    }
+                    const picked = e.target.files;
+                    if (picked) setFiles((prev) => [...prev, ...Array.from(picked)]);
+                    e.target.value = "";
                   }}
                 />
               </label>
@@ -398,7 +402,8 @@ function TaskCreateForm({ onClose }: { onClose: () => void }) {
                       <button
                         type="button"
                         onClick={() => setFiles(files.filter((_, idx) => idx !== i))}
-                        className="text-subtle hover:text-critical"
+                        className="rounded p-0.5 text-subtle transition hover:text-critical"
+                        aria-label={`Remove file ${file.name}`}
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -425,6 +430,11 @@ function TaskCreateForm({ onClose }: { onClose: () => void }) {
               </Button>
             )}
           </div>
+          {aiError && (
+            <p role="alert" className="mb-2 rounded-lg border border-critical/30 bg-critical/8 px-2.5 py-1.5 text-xs text-critical">
+              {aiError}
+            </p>
+          )}
 
           {!llmAnalysis && !analysis ? (
             <div className="grid min-h-52 flex-1 place-items-center text-center">
@@ -531,7 +541,9 @@ function TaskCreateForm({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="mt-6 flex items-center justify-end gap-3">
-        {uploadError && <span className="mr-auto text-xs text-critical">{uploadError}</span>}
+        <span className="mr-auto text-xs text-critical" role="alert" aria-live="polite">
+          {uploadError}
+        </span>
         <Button variant="ghost" onClick={onClose} disabled={isUploading}>
           Cancel
         </Button>

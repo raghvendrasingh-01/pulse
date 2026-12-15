@@ -7,6 +7,7 @@ import type {
   ActivityItem,
   ChatMessage,
 } from "@/lib/types";
+import { dateKey } from "@/lib/utils";
 
 function iso(now: Date, dayOffset: number, hour: number, min = 0): string {
   const d = new Date(now);
@@ -22,7 +23,7 @@ function isoIn(now: Date, hours: number): string {
 function ymd(now: Date, dayOffset: number): string {
   const d = new Date(now);
   d.setDate(d.getDate() + dayOffset);
-  return d.toISOString().slice(0, 10);
+  return dateKey(d);
 }
 
 export interface Seed {

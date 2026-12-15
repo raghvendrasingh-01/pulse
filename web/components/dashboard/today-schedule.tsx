@@ -12,6 +12,16 @@ import type { TaskWithIntel } from "@/lib/types";
 export function TodaySchedule() {
   const { schedule, tasksDerived, autoPlanDay, isPlanning, lastPlannedAt, now } = useStore();
   const [editingTask, setEditingTask] = React.useState<TaskWithIntel | null>(null);
+  const [planError, setPlanError] = React.useState<string | null>(null);
+
+  async function handleRegenerate() {
+    setPlanError(null);
+    try {
+      await autoPlanDay();
+    } catch {
+      setPlanError("Couldn't regenerate today's schedule. Try again.");
+    }
+  }
 
   const blocks = schedule.filter((b) => new Date(b.end).getTime() > now.getTime() - 30 * 60000);
 
@@ -21,7 +31,8 @@ export function TodaySchedule() {
       icon={CalendarClock}
       action={
         <button
-          onClick={() => void autoPlanDay()}
+          type="button"
+          onClick={() => void handleRegenerate()}
           disabled={isPlanning}
           className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-xs text-muted transition hover:border-border-strong hover:text-fg disabled:opacity-50"
         >
@@ -30,6 +41,11 @@ export function TodaySchedule() {
       }
       href="/planner"
     >
+      {planError && (
+        <p role="alert" className="mb-3 rounded-lg border border-critical/30 bg-critical/8 px-3 py-2 text-xs text-critical">
+          {planError}
+        </p>
+      )}
       {blocks.length === 0 ? (
         <p className="py-8 text-center text-sm text-subtle">Nothing left scheduled today.</p>
       ) : (
@@ -43,11 +59,20 @@ export function TodaySchedule() {
             return (
               <motion.div
                 key={b.id}
+                role={b.taskId ? "button" : undefined}
+                tabIndex={b.taskId ? 0 : undefined}
+                aria-label={b.taskId ? `Edit task ${b.title}` : undefined}
                 onClick={() => {
                   if (b.taskId) {
                     const task = tasksDerived.find((t) => t.id === b.taskId);
                     if (task) setEditingTask(task);
                   }
+                }}
+                onKeyDown={(e) => {
+                  if (!b.taskId || (e.key !== "Enter" && e.key !== " ")) return;
+                  e.preventDefault();
+                  const task = tasksDerived.find((t) => t.id === b.taskId);
+                  if (task) setEditingTask(task);
                 }}
                 initial={{ opacity: 0, x: -8 }}
                 animate={{ opacity: 1, x: 0 }}

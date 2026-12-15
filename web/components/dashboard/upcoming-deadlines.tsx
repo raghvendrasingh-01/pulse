@@ -21,14 +21,21 @@ export function UpcomingDeadlines() {
   return (
     <Widget title="Upcoming deadlines" icon={CalendarClock} href="/tasks">
       <div className="space-y-1">
+        {deadlines.length === 0 && (
+          <p className="rounded-xl border border-dashed border-border bg-bg/50 px-3 py-6 text-center text-sm text-subtle">
+            No upcoming deadlines. Add a task to get started.
+          </p>
+        )}
         {deadlines.map((t) => {
           const meta = CATEGORY_META[t.category] ?? CATEGORY_META.other;
           const soon = new Date(t.deadline).getTime() - now.getTime() < 12 * 3_600_000;
           return (
-            <div
+            <button
               key={t.id}
+              type="button"
               onClick={() => setEditingTask(t)}
-              className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-surface/60"
+              aria-label={`Edit task ${t.title}`}
+              className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-surface/60"
             >
               <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg", meta.bg)}>
                 <meta.icon className={cn("h-4 w-4", meta.text)} />
@@ -47,7 +54,7 @@ export function UpcomingDeadlines() {
               >
                 {relativeTime(t.deadline, now)}
               </span>
-            </div>
+            </button>
           );
         })}
       </div>

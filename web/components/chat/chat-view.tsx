@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Send, Sparkles, Loader2 } from "lucide-react";
 import { useStore } from "@/components/providers/demo-store";
 import { useAuthSession, useAuthToken } from "@/components/providers/auth-provider";
@@ -49,11 +49,24 @@ export function ChatView() {
   const [input, setInput] = React.useState("");
   const [thinking, setThinking] = React.useState(false);
   const [chips, setChips] = React.useState<string[]>(STARTERS);
+  const [error, setError] = React.useState<string | null>(null);
   const scrollRef = React.useRef<HTMLDivElement>(null);
+  const textareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const reduceMotion = useReducedMotion();
 
   React.useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [chat, thinking]);
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }, [chat, thinking, reduceMotion]);
+
+  React.useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+  }, [input]);
 
   function applyMutations(mutations?: Mutation[]) {
     if (!mutations?.length) return;
@@ -79,6 +92,7 @@ export function ChatView() {
       at: new Date().toISOString(),
     };
     pushChat(userMsg);
+    setError(null);
     setThinking(true);
     try {
       const res = await chatPlan({ message: content, tasks: tasksDerived, events, now }, getToken);
@@ -90,6 +104,8 @@ export function ChatView() {
         at: new Date().toISOString(),
       });
       setChips(res.chips?.length ? res.chips : STARTERS);
+    } catch {
+      setError("Pulse couldn't reach the planner. Your message is saved — try sending it again.");
     } finally {
       setThinking(false);
     }
@@ -102,7 +118,7 @@ export function ChatView() {
           <Bubble key={m.id} msg={m} initials={user.initials} />
         ))}
         {thinking && (
-          <div className="flex items-center gap-2 text-sm text-subtle">
+          <div className="flex items-center gap-2 text-sm text-subtle" role="status" aria-live="polite">
             <span className="grid h-8 w-8 place-items-center rounded-xl bg-brand">
               <Sparkles className="h-4 w-4 text-white" />
             </span>
@@ -118,6 +134,7 @@ export function ChatView() {
           {chips.slice(0, 4).map((c) => (
             <button
               key={c}
+              type="button"
               onClick={() => void send(c)}
               disabled={thinking}
               className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs text-muted transition hover:border-brand/40 hover:text-fg disabled:opacity-50"
@@ -126,6 +143,14 @@ export function ChatView() {
             </button>
           ))}
         </div>
+        {error && (
+          <p
+            role="alert"
+            className="mb-2 rounded-xl border border-critical/30 bg-critical/8 px-3 py-2 text-xs text-critical"
+          >
+            {error}
+          </p>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -134,9 +159,12 @@ export function ChatView() {
           className="glass-strong flex items-end gap-2 rounded-2xl p-2"
         >
           <textarea
+            ref={textareaRef}
             value={input}
+            aria-label="Message Pulse"
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 void send(input);
@@ -149,7 +177,8 @@ export function ChatView() {
           <button
             type="submit"
             disabled={!input.trim() || thinking}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand text-white transition hover:bg-[#2563EB] disabled:opacity-40"
+            aria-label="Send message"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand text-white transition hover:bg-brand/90 disabled:opacity-40"
           >
             <Send className="h-4 w-4" />
           </button>
@@ -181,11 +210,15 @@ function Bubble({ msg, initials }: { msg: ChatMessage; initials: string }) {
       )}
       <div
         className={cn(
-          "max-w-[85%] rounded-2xl px-4 py-2.5",
+          "min-w-0 max-w-[85%] rounded-2xl px-4 py-2.5",
           isUser ? "border border-brand/30 bg-brand/15 text-fg" : "glass"
         )}
       >
-        {isUser ? <p className="text-sm text-fg">{msg.content}</p> : <MessageContent text={msg.content} />}
+        {isUser ? (
+          <p className="whitespace-pre-wrap break-words text-sm text-fg">{msg.content}</p>
+        ) : (
+          <MessageContent text={msg.content} />
+        )}
       </div>
     </motion.div>
   );

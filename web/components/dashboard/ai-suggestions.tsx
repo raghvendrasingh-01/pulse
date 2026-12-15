@@ -2,6 +2,7 @@
 
 import { Sparkles, ShieldAlert, Battery, Focus, Lightbulb, CalendarClock, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/components/providers/demo-store";
 import { generateSuggestions } from "@/lib/intelligence";
 import { Widget } from "./widget";
@@ -19,12 +20,23 @@ const ICON: Record<AiSuggestion["kind"], { icon: typeof Sparkles; tone: string }
 };
 
 export function AiSuggestions() {
-  const { tasksDerived, events, history, regenerate, now } = useStore();
+  const { tasksDerived, events, history, now } = useStore();
+  const router = useRouter();
   const suggestions = generateSuggestions(tasksDerived, events, history, now);
+
+  function handleCta(s: AiSuggestion) {
+    const target = s.kind === "insight" ? "/tasks" : "/planner";
+    router.push(target);
+  }
 
   return (
     <Widget title="AI suggestions" icon={Sparkles}>
       <div className="space-y-2.5">
+        {suggestions.length === 0 && (
+          <p className="rounded-xl border border-dashed border-border bg-bg/50 px-3 py-6 text-center text-sm text-subtle">
+            You&apos;re in good shape — no suggestions right now.
+          </p>
+        )}
         {suggestions.map((s, i) => {
           const meta = ICON[s.kind];
           return (
@@ -46,7 +58,8 @@ export function AiSuggestions() {
                   </p>
                   {s.cta && (
                     <button
-                      onClick={regenerate}
+                      type="button"
+                      onClick={() => handleCta(s)}
                       className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-brand transition hover:gap-1.5"
                     >
                       {s.cta} <ArrowRight className="h-3 w-3" />

@@ -30,6 +30,12 @@ export interface AppSettings {
   categories: string[];
   calConnected?: boolean;
   tasksConnected?: boolean;
+  smartReminders: boolean;
+  dailyBriefing: boolean;
+  weeklyReview: boolean;
+  deadlineAlerts: boolean;
+  energyAware: boolean;
+  autoReschedule: boolean;
 }
 
 interface StoreValue extends Seed {
@@ -61,8 +67,8 @@ interface StoreValue extends Seed {
   regenerate: () => void;
   resetData: () => void;
   loadDemoWorkspace: () => void;
-  syncCalendar: () => Promise<void>;
-  syncGoogleTasks: () => Promise<void>;
+  syncCalendar: () => Promise<boolean>;
+  syncGoogleTasks: () => Promise<boolean>;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -72,6 +78,12 @@ const DEFAULT_SETTINGS: AppSettings = {
   breakMin: 15,
   planningStyle: "balanced",
   categories: ["study", "work", "project", "interview", "personal", "health", "finance", "other"],
+  smartReminders: true,
+  dailyBriefing: true,
+  weeklyReview: true,
+  deadlineAlerts: true,
+  energyAware: true,
+  autoReschedule: true,
 };
 
 const emptySubscribe = () => () => {};
@@ -239,11 +251,11 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     setScheduleNonce((n) => n + 1);
   }, []);
 
-  const syncCalendar = React.useCallback(async () => {
+  const syncCalendar = React.useCallback(async (): Promise<boolean> => {
     try {
       const res = await fetch("/api/calendar");
       if (!res.ok) {
-        if (res.status === 401 || res.status === 403) return;
+        if (res.status === 401 || res.status === 403) return false;
         const errObj = await res.json().catch(() => null);
         throw new Error(errObj?.error ? String(errObj.error) : "Network error");
       }
@@ -257,6 +269,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
           at: new Date().toISOString(),
         });
       }
+      return true;
     } catch {
       addActivity({
         id: `act-cal-err-${Date.now()}`,
@@ -264,14 +277,15 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         text: "Calendar sync failed",
         at: new Date().toISOString(),
       });
+      return false;
     }
   }, [addActivity]);
 
-  const syncGoogleTasks = React.useCallback(async () => {
+  const syncGoogleTasks = React.useCallback(async (): Promise<boolean> => {
     try {
       const res = await fetch("/api/tasks");
       if (!res.ok) {
-        if (res.status === 401 || res.status === 403) return;
+        if (res.status === 401 || res.status === 403) return false;
         const errObj = await res.json().catch(() => null);
         throw new Error(errObj?.error ? String(errObj.error) : "Network error");
       }
@@ -293,6 +307,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
           at: new Date().toISOString(),
         });
       }
+      return true;
     } catch {
       addActivity({
         id: `act-gtasks-err-${Date.now()}`,
@@ -300,6 +315,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         text: "Tasks sync failed",
         at: new Date().toISOString(),
       });
+      return false;
     }
   }, [addActivity]);
 

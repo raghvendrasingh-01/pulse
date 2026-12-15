@@ -19,7 +19,7 @@ import { computeStreak, weeklyCount, habitStrip } from "@/lib/metrics";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Field } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { cn, dateKey } from "@/lib/utils";
 import type { Habit, HabitCadence } from "@/lib/types";
 
 const HABIT_ICONS: Record<string, LucideIcon> = {
@@ -29,14 +29,16 @@ const HABIT_ICONS: Record<string, LucideIcon> = {
   Brain,
   Languages,
   Moon,
+  Flame,
 };
+const HABIT_ICON_NAMES = Object.keys(HABIT_ICONS);
 
 const COLOR: Record<string, { text: string; bg: string; bar: string }> = {
-  brand: { text: "text-brand", bg: "bg-brand/12", bar: "#3B82F6" },
-  critical: { text: "text-critical", bg: "bg-critical/12", bar: "#F43F5E" },
-  high: { text: "text-high", bg: "bg-high/12", bar: "#F59E0B" },
-  medium: { text: "text-medium", bg: "bg-medium/12", bar: "#38BDF8" },
-  low: { text: "text-low", bg: "bg-low/12", bar: "#10B981" },
+  brand: { text: "text-brand", bg: "bg-brand/12", bar: "var(--color-brand)" },
+  critical: { text: "text-critical", bg: "bg-critical/12", bar: "var(--color-critical)" },
+  high: { text: "text-high", bg: "bg-high/12", bar: "var(--color-high)" },
+  medium: { text: "text-medium", bg: "bg-medium/12", bar: "var(--color-medium)" },
+  low: { text: "text-low", bg: "bg-low/12", bar: "var(--color-low)" },
 };
 
 export function HabitsView() {
@@ -44,9 +46,10 @@ export function HabitsView() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [name, setName] = React.useState("");
   const [cadence, setCadence] = React.useState<HabitCadence>("daily");
-  const [targetPerWeek, setTargetPerWeek] = React.useState(5);
+  const [icon, setIcon] = React.useState("Code2");
+  const [targetInput, setTargetInput] = React.useState("5");
 
-  const today = now.toISOString().slice(0, 10);
+  const today = dateKey(now);
 
   const bestStreak = Math.max(0, ...habits.map((h) => computeStreak(h, now)));
   const weekPct = Math.round(
@@ -63,16 +66,19 @@ export function HabitsView() {
   function handleCreateHabit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
+    const parsedTarget = Math.min(7, Math.max(1, parseInt(targetInput, 10) || 5));
     addHabit({
-      id: `h-${Date.now()}`,
+      id: `h-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: name.trim(),
-      icon: "Flame",
+      icon,
       cadence,
       color: "brand",
-      targetPerWeek,
+      targetPerWeek: parsedTarget,
       completed: [],
     });
     setName("");
+    setIcon("Code2");
+    setTargetInput("5");
     setCreateOpen(false);
   }
 
@@ -93,31 +99,39 @@ export function HabitsView() {
       <div className="glass card-sheen rounded-2xl p-5">
         <p className="mb-3 font-display text-sm font-semibold text-fg">Completions · last 14 days</p>
         <div className="h-32">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chart} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-              <CartesianGrid stroke="#222938" strokeDasharray="3 3" vertical={false} />
-              <XAxis
-                dataKey="date"
-                tick={{ fontSize: 10, fill: "#64748B" }}
-                axisLine={false}
-                tickLine={false}
-                interval={1}
-              />
-              <Tooltip
-                cursor={{ fill: "#191F2B" }}
-                contentStyle={{
-                  background: "#131720",
-                  border: "1px solid #2E374B",
-                  borderRadius: 12,
-                  fontSize: 12,
-                  color: "#F3F6FA",
-                  fontVariantNumeric: "tabular-nums",
-                }}
-                labelStyle={{ color: "#94A3B8" }}
-              />
-              <Bar dataKey="count" fill="#3B82F6" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+          {habits.length === 0 ? (
+            <div className="grid h-full place-items-center rounded-xl border border-dashed border-border text-xs text-subtle">
+              No completions yet — create a habit to start your streak.
+            </div>
+          ) : (
+            <div role="img" aria-label="Habit completions over the last 14 days" className="h-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chart} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
+                  <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 10, fill: "var(--color-subtle)" }}
+                    axisLine={false}
+                    tickLine={false}
+                    interval={1}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "var(--color-surface-2)" }}
+                    contentStyle={{
+                      background: "var(--color-surface)",
+                      border: "1px solid var(--color-border-strong)",
+                      borderRadius: 12,
+                      fontSize: 12,
+                      color: "var(--color-fg)",
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                    labelStyle={{ color: "var(--color-muted)" }}
+                  />
+                  <Bar dataKey="count" fill="var(--color-brand)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </div>
       </div>
 
@@ -146,11 +160,16 @@ export function HabitsView() {
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center gap-[3px]">
+              <div
+                className="mt-4 flex items-center gap-[3px]"
+                role="img"
+                aria-label={`${h.name}: ${strip.filter((d) => d.done).length} of the last 14 days completed`}
+              >
                 {strip.map((d) => (
                   <span
                     key={d.date}
                     title={d.date}
+                    aria-hidden="true"
                     className={cn("h-6 flex-1 rounded-[4px]", !d.done && "bg-surface-2")}
                     style={d.done ? { background: color.bar } : undefined}
                   />
@@ -162,7 +181,9 @@ export function HabitsView() {
                   {week}/{h.targetPerWeek} this week
                 </span>
                 <button
+                  type="button"
                   onClick={() => toggleHabit(h.id, today)}
+                  aria-pressed={doneToday}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition",
                     doneToday
@@ -179,6 +200,7 @@ export function HabitsView() {
         })}
 
         <button
+          type="button"
           onClick={() => setCreateOpen(true)}
           className="grid min-h-[8rem] place-items-center rounded-2xl border border-dashed border-border text-sm text-subtle transition hover:border-brand/40 hover:text-fg"
         >
@@ -214,11 +236,25 @@ export function HabitsView() {
                 type="number"
                 min={1}
                 max={7}
-                value={targetPerWeek}
-                onChange={(e) => setTargetPerWeek(Math.min(7, Math.max(1, Number(e.target.value) || 1)))}
+                inputMode="numeric"
+                value={targetInput}
+                onChange={(e) => setTargetInput(e.target.value.replace(/[^0-9]/g, "").slice(0, 2))}
+                onBlur={() => {
+                  const n = parseInt(targetInput, 10);
+                  setTargetInput(String(Math.min(7, Math.max(1, Number.isNaN(n) ? 5 : n))));
+                }}
               />
             </Field>
           </div>
+          <Field label="Icon">
+            <Select value={icon} onChange={(e) => setIcon(e.target.value)}>
+              {HABIT_ICON_NAMES.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>
               Cancel

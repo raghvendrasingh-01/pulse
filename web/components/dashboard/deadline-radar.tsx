@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -15,7 +16,7 @@ import {
 } from "lucide-react";
 import { useStore } from "@/components/providers/demo-store";
 import { RadialGauge } from "@/components/ui/radial-gauge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { formatDuration, relativeTime, cn } from "@/lib/utils";
 import { TaskEditDialog } from "@/components/tasks/task-edit-dialog";
 import type { TaskWithIntel } from "@/lib/types";
@@ -46,10 +47,41 @@ export function DeadlineRadar() {
     breakDownTask,
     toggleSubtask,
     breakingDownId,
+    isPlanning,
     now,
   } = useStore();
   const [rescued, setRescued] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskWithIntel | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const rescueTimerRef = React.useRef<number | null>(null);
+
+  React.useEffect(
+    () => () => {
+      if (rescueTimerRef.current !== null) window.clearTimeout(rescueTimerRef.current);
+    },
+    []
+  );
+
+  async function handleRescue() {
+    setError(null);
+    try {
+      await autoPlanDay();
+      setRescued(true);
+      if (rescueTimerRef.current !== null) window.clearTimeout(rescueTimerRef.current);
+      rescueTimerRef.current = window.setTimeout(() => setRescued(false), 2600);
+    } catch {
+      setError("Couldn't rebuild your day right now. Try again.");
+    }
+  }
+
+  async function handleBreakDown(taskId: string) {
+    setError(null);
+    try {
+      await breakDownTask(taskId);
+    } catch {
+      setError("Couldn't break that task down. Try again.");
+    }
+  }
 
   const rankedRisks = tasksDerived
     .filter((t) => t.status !== "done")
@@ -91,6 +123,7 @@ export function DeadlineRadar() {
         <div className="min-w-0 flex-1 text-center sm:text-left">
           <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
             <button
+              type="button"
               onClick={() => setEditingTask(top)}
               className="truncate font-display text-xl font-semibold text-fg hover:text-brand-2"
             >
@@ -140,7 +173,9 @@ export function DeadlineRadar() {
                 {top.subtasks.map((sub) => (
                   <button
                     key={sub.id}
+                    type="button"
                     onClick={() => toggleSubtask(top.id, sub.id)}
+                    aria-pressed={sub.done}
                     className="flex w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-xs transition hover:bg-surface"
                   >
                     <span
@@ -164,15 +199,18 @@ export function DeadlineRadar() {
             </div>
           )}
 
+          {error && (
+            <p role="alert" className="mt-3 rounded-lg border border-critical/30 bg-critical/8 px-3 py-2 text-xs text-critical">
+              {error}
+            </p>
+          )}
+
           <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
             <Button
               size="sm"
               variant={r.risk < 45 ? "secondary" : "primary"}
-              onClick={async () => {
-                await autoPlanDay();
-                setRescued(true);
-                setTimeout(() => setRescued(false), 2600);
-              }}
+              disabled={isPlanning}
+              onClick={() => void handleRescue()}
             >
               <AnimatePresence mode="wait" initial={false}>
                 {rescued ? (
@@ -191,7 +229,7 @@ export function DeadlineRadar() {
               size="sm"
               variant="secondary"
               disabled={isBreaking}
-              onClick={() => void breakDownTask(top.id)}
+              onClick={() => void handleBreakDown(top.id)}
             >
               {isBreaking ? (
                 <>
@@ -204,10 +242,8 @@ export function DeadlineRadar() {
               )}
             </Button>
 
-            <Link href="/planner">
-              <Button size="sm" variant="ghost">
-                Plan around it <ArrowRight className="h-4 w-4" />
-              </Button>
+            <Link href="/planner" className={buttonVariants({ size: "sm", variant: "ghost" })}>
+              Plan around it <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
         </div>
@@ -227,6 +263,7 @@ export function DeadlineRadar() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <button
+                    type="button"
                     onClick={() => setEditingTask(item)}
                     className="truncate text-left text-xs font-semibold text-fg hover:text-brand-2"
                   >
@@ -239,8 +276,9 @@ export function DeadlineRadar() {
                 <div className="mt-2 flex items-center justify-between font-mono text-[10px] tabular-nums text-subtle">
                   <span>{availH}h left vs {reqH}h work</span>
                   <button
+                    type="button"
                     disabled={breaking}
-                    onClick={() => void breakDownTask(item.id)}
+                    onClick={() => void handleBreakDown(item.id)}
                     className="inline-flex items-center gap-1 font-sans text-[11px] font-medium text-brand-2 hover:underline disabled:opacity-50"
                   >
                     {breaking ? <Loader2 className="h-3 w-3 animate-spin" /> : <Scissors className="h-3 w-3" />}
