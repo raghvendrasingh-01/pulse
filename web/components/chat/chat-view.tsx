@@ -35,14 +35,26 @@ function toTask(partial: Partial<Task> & { title: string; deadline: string }): T
 }
 
 const STARTERS = [
+  "What's due today?",
   "Plan my entire week — 2 deliverables, an interview, and a sprint.",
   "What should I work on right now?",
-  "Am I going to miss any deadlines?",
-  "Organize my day around my meetings.",
+  "Summarize my priorities",
 ];
 
 export function ChatView() {
-  const { chat, pushChat, tasksDerived, events, now, addTask, updateTask, deleteTask } = useStore();
+  const {
+    chat,
+    pushChat,
+    tasksDerived,
+    events,
+    now,
+    addTask,
+    updateTask,
+    deleteTask,
+    goals,
+    habits,
+    history: productivityHistory,
+  } = useStore();
   const { user } = useAuthSession();
   const getToken = useAuthToken();
 
@@ -95,7 +107,23 @@ export function ChatView() {
     setError(null);
     setThinking(true);
     try {
-      const res = await chatPlan({ message: content, tasks: tasksDerived, events, now }, getToken);
+      const conversation = chat.slice(-12).map(({ role, content: prior }) => ({
+        role,
+        content: prior,
+      }));
+      const res = await chatPlan(
+        {
+          message: content,
+          tasks: tasksDerived,
+          events,
+          now,
+          history: conversation,
+          goals,
+          habits,
+          productivity: productivityHistory,
+        },
+        getToken
+      );
       applyMutations(res.mutations);
       pushChat({
         id: nextMsgId("a"),
@@ -123,7 +151,7 @@ export function ChatView() {
               <Sparkles className="h-4 w-4 text-white" />
             </span>
             <span className="glass inline-flex items-center gap-1.5 rounded-2xl px-3 py-2">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" /> Pulse is planning…
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" /> Pulse is thinking…
             </span>
           </div>
         )}
@@ -171,7 +199,7 @@ export function ChatView() {
               }
             }}
             rows={1}
-            placeholder="Ask Pulse to plan, prioritize, or reschedule…"
+            placeholder="Ask Pulse anything — tasks, deadlines, calendar, or a general question…"
             className="max-h-32 flex-1 resize-none bg-transparent px-2 py-2 text-sm text-fg placeholder:text-subtle focus:outline-none"
           />
           <button
@@ -184,7 +212,7 @@ export function ChatView() {
           </button>
         </form>
         <p className="mt-2 text-center text-[11px] text-subtle">
-          Pulse plans from your real tasks & calendar. Enter to send · Shift+Enter for a new line.
+          Pulse reads your live tasks & calendar. Ask anything — Enter to send · Shift+Enter for a new line.
         </p>
       </div>
     </div>

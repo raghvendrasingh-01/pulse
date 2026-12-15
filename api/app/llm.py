@@ -6,16 +6,21 @@ import json
 import httpx
 
 from app.config import get_settings
+from app.schemas import ChatTurn
 
 SYSTEM_PROMPT = (
-    "You are Pulse, an AI Chief of Staff. You are proactive, concise and executive. "
-    "You help the user beat deadlines by planning, prioritizing and rescheduling. "
-    "Ground every answer in the provided task/risk context. "
-    "When the user asks to add, change, reschedule, complete, or remove tasks, "
-    "use the provided tools (create_task, update_task, delete_task) to do it — "
-    "do not just describe the change. You may call several tools in one turn. "
-    "After acting, briefly confirm what you did. "
-    "Keep replies under ~120 words and use markdown sparingly (bold for task names)."
+    "You are Pulse, an AI Chief of Staff and a capable general-purpose assistant.\n\n"
+    "Answer ANY question the user asks, directly and helpfully.\n"
+    "- For questions about their tasks, deadlines, calendar, priorities, goals, habits, or schedule, "
+    "ground the answer in the provided workspace context and use the computed priority/risk values.\n"
+    "- For general or unrelated questions, answer normally using your own knowledge — do not force "
+    "the conversation back to planning.\n"
+    "- When the user asks to add, change, reschedule, complete, or remove tasks, use the provided "
+    "tools (create_task, update_task, delete_task) to do it — do not just describe the change. "
+    "You may call several tools in one turn. After acting, briefly confirm what you did.\n"
+    "- Resolve relative dates (e.g. 'tomorrow', 'next week') against the current date/time in the "
+    "context and output deadlines as full ISO 8601 datetimes.\n"
+    "- Use markdown sparingly (bold for task names); be clear, direct, and concise."
 )
 
 _CATEGORY_ENUM = ["study", "work", "personal", "health", "interview", "project", "finance", "other"]
@@ -182,12 +187,37 @@ async def _run_text_only(client, model: str, messages: list[dict], extra_headers
     return resp.choices[0].message.content
 
 
-async def llm_reply(message: str, context: str) -> str | None:
-    reply, _ = await llm_reply_with_tools(message, context)
+def _normalize_history(history: list[ChatTurn] | list[dict] | None) -> list[dict]:
+    if not history:
+        return []
+    out: list[dict] = []
+    for turn in history:
+        if isinstance(turn, ChatTurn):
+            role, content = turn.role, turn.content
+        elif isinstance(turn, dict):
+            role, content = turn.get("role"), turn.get("content")
+        else:
+            continue
+        if role not in ("user", "assistant") or not isinstance(content, str) or not content.strip():
+            continue
+        out.append({"role": role, "content": content.strip()[:4000]})
+    return out[-12:]
+
+
+async def llm_reply(
+    message: str,
+    context: str,
+    history: list[ChatTurn] | list[dict] | None = None,
+) -> str | None:
+    reply, _ = await llm_reply_with_tools(message, context, history=history)
     return reply
 
 
-async def llm_reply_with_tools(message: str, context: str) -> tuple[str | None, list[dict]]:
+async def llm_reply_with_tools(
+    message: str,
+    context: str,
+    history: list[ChatTurn] | list[dict] | None = None,
+) -> tuple[str | None, list[dict]]:
     settings = get_settings()
     if not settings.has_llm:
         return None, []
@@ -198,8 +228,9 @@ async def llm_reply_with_tools(message: str, context: str) -> tuple[str | None, 
 
     client, models, extra_headers, timeout_s = _client_and_models()
     messages: list[dict] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": f"Context:\n{context}\n\nUser: {message}"},
+        {"role": "system", "content": f"{SYSTEM_PROMPT}\n\nWorkspace context:\n{context}"},
+        *_normalize_history(history),
+        {"role": "user", "content": message},
     ]
 
     for model in models:

@@ -10,7 +10,7 @@ FastAPI backend for Pulse — the AI Chief of Staff.
 | `app/config.py` | Env-driven settings |
 | `app/schemas.py` | Pydantic models (camelCase — identical to the frontend payloads) |
 | `app/intelligence/` | The AI engine: `priority`, `risk`, `scheduler`, `planner`, `breakdown`, `insights` |
-| `app/llm.py` | Optional OpenAI adapter (used only if an LLM key is set) |
+| `app/llm.py` | Optional OpenAI/OpenRouter adapter (answers free-form questions with conversation history and task tools when a key is set) |
 | `app/supabase.py` | Async PostgREST client (service-role) |
 | `app/routers/` | `health`, `ai` (stateless), `storage`, and generated CRUD resources |
 
@@ -22,9 +22,12 @@ frontend TypeScript implementation:
   calendar time, and JavaScript-compatible rounding for identical numbers.
 - **Smart scheduler** — multi-day work depletion, deadline-day deferral for
   non-urgent tasks, pinned blocks, and configurable day/focus/break settings.
-- **Planner & task analysis** — intent-based chat plans with schedules and
-  mutations, estimate correction, subtask templates, best-slot suggestions,
-  and milestone templates (internship, fitness, launch, learning, exams).
+- **Planner & task analysis** — conversational chat that answers arbitrary
+  questions (workspace lookups, deadlines, calendar, goals, habits, summaries,
+  arithmetic, or general Q&A via an LLM), produces schedules/mutations for
+  planning requests, estimate correction, subtask templates, best-slot
+  suggestions, and milestone templates (internship, fitness, launch, learning,
+  exams).
 - **Insights** — productivity score, overload/burnout detection, daily
   briefing, and the proactive suggestion feed.
 
@@ -32,7 +35,7 @@ frontend TypeScript implementation:
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/ai/chat` | Planner reply, chips, optional schedule, and LLM task mutations |
+| `POST` | `/ai/chat` | Free-form chat reply (history + workspace context), chips, optional schedule, and LLM task mutations |
 | `POST` | `/ai/analyze` | Task draft analysis: priority, risk, subtasks, best slot, notes |
 | `POST` | `/ai/schedule` | Single-day schedule with pinned blocks and settings |
 | `POST` | `/ai/schedule/range` | Multi-day schedule carrying remaining work forward |
@@ -71,8 +74,11 @@ behavior, goal templates, and insights without requiring Supabase or an LLM key.
 ## Connect the frontend
 
 Set `NEXT_PUBLIC_API_URL=http://localhost:8000` in `pulse/web`. The frontend's
-AI adapter then routes to this backend automatically; without it, the frontend
-uses its built-in local engine.
+AI adapter then routes to this backend automatically. Without it, it calls
+`web/app/api/chat` (which uses `OPENROUTER_API_KEY` / `OPENAI_API_KEY` if set)
+and finally falls back to the built-in local engine. Configure an LLM key in
+either the backend or the frontend environment for open-ended general answers;
+without a key, local workspace lookups, planning, and arithmetic still work.
 
 ## Database
 

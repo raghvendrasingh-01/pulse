@@ -112,8 +112,51 @@ class ScheduleRequest(CamelModel):
     pinned_blocks: list[ScheduleBlock] = Field(default_factory=list)
 
 
+class ChatTurn(CamelModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class ProductivityDay(CamelModel):
+    date: str
+    completed: int = 0
+    focus_hours: float = 0.0
+    score: float = 0.0
+
+
+class UserGoalMilestone(CamelModel):
+    id: str = ""
+    title: str
+    done: bool = False
+    eta_weeks: int = 0
+
+
+class UserGoal(CamelModel):
+    id: str = ""
+    title: str
+    description: str = ""
+    target_date: Optional[datetime] = None
+    progress: float = 0.0
+    milestones: list[UserGoalMilestone] = Field(default_factory=list)
+    category: str = "other"
+
+
+class UserHabit(CamelModel):
+    id: str = ""
+    name: str
+    icon: str = ""
+    cadence: str = "daily"
+    color: str = "brand"
+    completed: list[str] = Field(default_factory=list)
+    target_per_week: int = 7
+
+
 class ChatRequest(ScheduleRequest):
     message: str
+    history: list[ChatTurn] = Field(default_factory=list)
+    goals: list[UserGoal] = Field(default_factory=list)
+    habits: list[UserHabit] = Field(default_factory=list)
+    productivity: list[ProductivityDay] = Field(default_factory=list)
 
 
 class ScheduleRangeRequest(ScheduleRequest):
@@ -197,13 +240,6 @@ class GoalMilestone(CamelModel):
 
 class GoalPlanResponse(CamelModel):
     milestones: list[GoalMilestone] = Field(default_factory=list)
-
-
-class ProductivityDay(CamelModel):
-    date: str
-    completed: int = 0
-    focus_hours: float = 0.0
-    score: float = 0.0
 
 
 class ProductivityScore(CamelModel):

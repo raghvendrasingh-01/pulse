@@ -23,9 +23,21 @@ import { Button } from "@/components/ui/button";
 import { MessageContent } from "@/components/ui/message-content";
 import { formatDuration, cn } from "@/lib/utils";
 import type { ScheduleBlock } from "@/lib/types";
+import type { ChatTurn } from "@/lib/intelligence";
 
 export function PlannerView() {
-  const { tasks, events, now, autoPlanDay, isPlanning, pinnedBlocks, settings } = useStore();
+  const {
+    tasks,
+    events,
+    now,
+    autoPlanDay,
+    isPlanning,
+    pinnedBlocks,
+    settings,
+    goals,
+    habits,
+    history: productivityHistory,
+  } = useStore();
   const getToken = useAuthToken();
   const [mode, setMode] = React.useState<"day" | "week">("day");
   const [dayOffset, setDayOffset] = React.useState(0);
@@ -33,6 +45,7 @@ export function PlannerView() {
   const [prompt, setPrompt] = React.useState("");
   const [thinking, setThinking] = React.useState(false);
   const [reply, setReply] = React.useState<string | null>(null);
+  const [thread, setThread] = React.useState<ChatTurn[]>([]);
   const [error, setError] = React.useState<string | null>(null);
 
   const selectedDate = React.useMemo(() => {
@@ -75,9 +88,28 @@ export function PlannerView() {
     setError(null);
     setThinking(true);
     try {
-      const res = await chatPlan({ message: content, tasks, events, now }, getToken);
+      const res = await chatPlan(
+        {
+          message: content,
+          tasks,
+          events,
+          now,
+          history: thread,
+          goals,
+          habits,
+          productivity: productivityHistory,
+        },
+        getToken
+      );
       setReply(res.reply);
-      setNonce((n) => n + 1);
+      setThread((prev) =>
+        [
+          ...prev,
+          { role: "user" as const, content },
+          { role: "assistant" as const, content: res.reply },
+        ].slice(-12)
+      );
+      if (res.schedule) setNonce((n) => n + 1);
     } catch {
       setPrompt(content);
       setError("Pulse couldn't reach the planner. Try again in a moment.");

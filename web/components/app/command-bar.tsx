@@ -31,7 +31,18 @@ export function openCommandBar() {
 
 export function CommandBar() {
   const router = useRouter();
-  const { addTask, autoPlanDay, tasksDerived, events, now, pushChat } = useStore();
+  const {
+    addTask,
+    autoPlanDay,
+    tasksDerived,
+    events,
+    now,
+    pushChat,
+    chat: chatThread,
+    goals,
+    habits,
+    history: productivityHistory,
+  } = useStore();
   const getToken = useAuthToken();
 
   const [open, setOpen] = React.useState(false);
@@ -166,7 +177,16 @@ export function CommandBar() {
       setAiReply(null);
       try {
         const res = await chatPlan(
-          { message: question.trim(), tasks: tasksDerived, events, now },
+          {
+            message: question.trim(),
+            tasks: tasksDerived,
+            events,
+            now,
+            history: chatThread.slice(-12).map(({ role, content }) => ({ role, content })),
+            goals,
+            habits,
+            productivity: productivityHistory,
+          },
           getToken
         );
         if (requestId !== requestIdRef.current) return;
@@ -190,7 +210,18 @@ export function CommandBar() {
         if (requestId === requestIdRef.current) setAiLoading(false);
       }
     },
-    [aiLoading, tasksDerived, events, now, getToken, pushChat]
+    [
+      aiLoading,
+      tasksDerived,
+      events,
+      now,
+      getToken,
+      pushChat,
+      chatThread,
+      goals,
+      habits,
+      productivityHistory,
+    ]
   );
 
   type CommandAction = {
@@ -360,7 +391,7 @@ export function CommandBar() {
                 {aiLoading ? (
                   <div className="flex items-center gap-2 py-2 text-xs text-muted">
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
-                    Analyzing tasks & calendar...
+                    Thinking...
                   </div>
                 ) : (
                   aiReply && (

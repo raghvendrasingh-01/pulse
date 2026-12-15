@@ -35,6 +35,7 @@ export async function chatPlan(
   input: PlannerInput,
   getToken?: TokenGetter | null
 ): Promise<PlannerOutput> {
+  // 1) Dedicated FastAPI backend when configured.
   if (USE_REMOTE && REMOTE_BASE) {
     try {
       const res = await fetch(`${REMOTE_BASE}/ai/chat`, {
@@ -44,8 +45,20 @@ export async function chatPlan(
       });
       if (res.ok) return (await res.json()) as PlannerOutput;
     } catch {
-      return think(planFromMessage(input));
+      // Fall through to the Next.js AI route / local engine.
     }
+  }
+  // 2) Next.js server route — uses OpenRouter/OpenAI when a key is present and
+  //    falls back to the same local engine otherwise.
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+    if (res.ok) return (await res.json()) as PlannerOutput;
+  } catch {
+    // Ignore and answer locally.
   }
   return think(planFromMessage(input));
 }
