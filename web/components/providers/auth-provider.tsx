@@ -1,11 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { useUser, useAuth as useClerkAuth } from "@clerk/nextjs";
+import dynamic from "next/dynamic";
 import { DEMO_USER, type AuthUser, authMode } from "@/lib/auth";
 import type { TokenGetter } from "@/lib/api-client";
 
-interface AuthSessionState {
+export interface AuthSessionState {
   user: AuthUser;
   isDemo: boolean;
   isSignedIn: boolean;
@@ -15,8 +15,8 @@ interface AuthSessionState {
   clearSessionExpired: () => void;
 }
 
-const AuthContext = React.createContext<AuthUser>(DEMO_USER);
-const AuthStateContext = React.createContext<AuthSessionState>({
+export const AuthContext = React.createContext<AuthUser>(DEMO_USER);
+export const AuthStateContext = React.createContext<AuthSessionState>({
   user: DEMO_USER,
   isDemo: true,
   isSignedIn: false,
@@ -26,7 +26,11 @@ const AuthStateContext = React.createContext<AuthSessionState>({
   clearSessionExpired: () => {},
 });
 
-const TokenContext = React.createContext<TokenGetter | null>(null);
+export const TokenContext = React.createContext<TokenGetter | null>(null);
+
+const ClerkAuthProvider = dynamic(() =>
+  import("./clerk-auth-provider").then((m) => m.ClerkAuthProvider)
+);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const mode = authMode();
@@ -54,64 +58,6 @@ function DemoAuthProvider({ children }: { children: React.ReactNode }) {
     <AuthStateContext.Provider value={state}>
       <AuthContext.Provider value={DEMO_USER}>{children}</AuthContext.Provider>
     </AuthStateContext.Provider>
-  );
-}
-
-function ClerkAuthProvider({ children }: { children: React.ReactNode }) {
-  const { user, isLoaded, isSignedIn } = useUser();
-  const { getToken } = useClerkAuth();
-  const [sessionExpired, setSessionExpired] = React.useState(false);
-
-  const signedIn = Boolean(isLoaded && isSignedIn && user);
-
-  const authUser: AuthUser = React.useMemo(() => {
-    if (!signedIn || !user) return DEMO_USER;
-    return {
-      id: user.id,
-      name: user.fullName || user.firstName || "Executive",
-      email: user.primaryEmailAddress?.emailAddress || "",
-      initials: ((user.firstName?.[0] || "P") + (user.lastName?.[0] || "")).toUpperCase(),
-      avatarUrl: user.imageUrl,
-    };
-  }, [user, signedIn]);
-
-  const tokenGetter = React.useCallback<TokenGetter>(
-    async (opts) => {
-      if (!signedIn) return null;
-      try {
-        const token = await getToken(opts);
-        if (token) setSessionExpired(false);
-        return token;
-      } catch {
-        setSessionExpired(true);
-        return null;
-      }
-    },
-    [getToken, signedIn]
-  );
-
-  const markSessionExpired = React.useCallback(() => setSessionExpired(true), []);
-  const clearSessionExpired = React.useCallback(() => setSessionExpired(false), []);
-
-  const state = React.useMemo<AuthSessionState>(
-    () => ({
-      user: authUser,
-      isDemo: !signedIn,
-      isSignedIn: signedIn,
-      isLoaded,
-      sessionExpired,
-      markSessionExpired,
-      clearSessionExpired,
-    }),
-    [authUser, signedIn, isLoaded, sessionExpired, markSessionExpired, clearSessionExpired]
-  );
-
-  return (
-    <TokenContext.Provider value={tokenGetter}>
-      <AuthStateContext.Provider value={state}>
-        <AuthContext.Provider value={authUser}>{children}</AuthContext.Provider>
-      </AuthStateContext.Provider>
-    </TokenContext.Provider>
   );
 }
 

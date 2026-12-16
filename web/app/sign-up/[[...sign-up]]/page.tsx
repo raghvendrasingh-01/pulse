@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowRight, Play } from "lucide-react";
-import { SignUp } from "@clerk/nextjs";
+import dynamic from "next/dynamic";
 import { Logo } from "@/components/app/logo";
 import { Button } from "@/components/ui/button";
 import { AuthShowcase } from "@/components/auth/auth-showcase";
 import { authMode, enterDemoMode } from "@/lib/auth";
 import { clerkAppearance } from "@/lib/clerk-appearance";
 import StarBorder from "@/components/reactbits/StarBorder";
+
+const SignUp = dynamic(() => import("@clerk/nextjs").then((m) => m.SignUp));
 
 export default function SignUpPage() {
   const router = useRouter();
@@ -34,12 +36,13 @@ export default function SignUpPage() {
       <main className="relative flex min-h-screen flex-col justify-center overflow-x-clip px-5 py-12 sm:px-10 lg:px-14">
         <div className="pointer-events-none absolute inset-0 bg-grid opacity-40" aria-hidden="true" />
         <div className="relative z-10 mx-auto w-full max-w-[400px]">
+          <h1 className="sr-only lg:hidden">Create your Pulse workspace</h1>
           {mode === "clerk" ? (
             <div className="space-y-4">
               <Link href="/" className="mb-8 inline-flex lg:hidden" aria-label="Pulse home">
                 <Logo />
               </Link>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-brand">
+              <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.2em] text-brand">
                 New workspace
               </p>
               <h2 className="pb-2 font-display text-5xl leading-[0.92] tracking-[-0.03em] text-fg">
@@ -53,7 +56,7 @@ export default function SignUpPage() {
                 fallbackRedirectUrl="/dashboard"
                 forceRedirectUrl="/dashboard"
               />
-              <div className="rounded-2xl border border-border bg-surface p-4 text-center shadow-[inset_0_1px_0_rgb(255_255_255_/_0.75),0_22px_44px_-36px_rgb(25_21_16_/_0.38)]">
+              <div className="border border-paper/10 bg-paper/[0.03] p-4 text-center">
                 <p className="text-xs text-muted">Want to test immediately without an account?</p>
                 <Button
                   type="button"
@@ -76,10 +79,10 @@ export default function SignUpPage() {
               <Link href="/" className="mb-10 inline-flex lg:hidden" aria-label="Pulse home">
                 <Logo />
               </Link>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-brand">
+              <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.2em] text-brand">
                 New workspace · Free for students
               </p>
-              <h2 className="mt-3 font-display text-[52px] leading-[0.92] tracking-[-0.03em] text-fg">
+              <h2 className="mt-3 font-display text-[54px] leading-[0.9] tracking-[-0.035em] text-fg">
                 Start your <span className="italic text-brand">edition.</span>
               </h2>
               <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted">
@@ -87,7 +90,7 @@ export default function SignUpPage() {
                 wall, no setup.
               </p>
 
-              <div className="mt-8 rounded-2xl border border-fg/15 bg-surface p-5 shadow-[5px_5px_0_0_var(--color-fg)]">
+              <div className="mt-8 border border-paper/12 bg-paper/[0.035] p-5 shadow-[5px_5px_0_0_var(--color-brand)]">
                 <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-subtle">
                   Demo mode
                 </p>
@@ -104,14 +107,14 @@ export default function SignUpPage() {
                     type="button"
                     onClick={startDemo}
                     theme="dark"
-                    backgroundColor="#14110E"
-                    textColor="#F2EDE2"
-                    borderColor="rgba(20,17,14,0.25)"
-                    color="#FF7A4D"
-                    trailColor="#F2EDE2"
+                    backgroundColor="#FF5A1F"
+                    textColor="#050607"
+                    borderColor="rgba(5,6,7,0.25)"
+                    color="#F3EEE3"
+                    trailColor="#C6F26B"
                     duration={4.5}
                     thickness={1.25}
-                    radius={12}
+                    radius={6}
                     glow={0.75}
                     className="w-full justify-center py-3.5 text-sm font-semibold"
                   >

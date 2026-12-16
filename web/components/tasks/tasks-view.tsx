@@ -39,8 +39,8 @@ function DroppableColumn({ id, children }: { id: string; children: React.ReactNo
     <div
       ref={setNodeRef}
       className={cn(
-        "min-h-[120px] space-y-2.5 rounded-2xl border border-transparent p-1 transition-all",
-        isOver && "border-brand/50 bg-brand/8"
+        "min-h-[120px] space-y-2.5 rounded-lg border border-transparent p-0.5 transition-all",
+        isOver && "border-brand/50 bg-brand/[0.06]"
       )}
     >
       {children}
@@ -68,7 +68,7 @@ function DraggableTask({ task, defaultOpen }: { task: TaskWithIntel; defaultOpen
           <button
             type="button"
             aria-label="Drag task"
-            className="grid h-6 w-5 shrink-0 cursor-grab touch-none place-items-center rounded text-subtle transition hover:bg-surface-2 hover:text-fg active:cursor-grabbing"
+            className="grid h-8 w-6 shrink-0 cursor-grab touch-none place-items-center rounded text-subtle transition hover:bg-surface-2 hover:text-fg active:cursor-grabbing"
             {...attributes}
             {...listeners}
           >
@@ -137,9 +137,12 @@ export function TasksView() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div>
-          <h2 className="font-display text-xl font-semibold text-fg">Tasks</h2>
-          <p className="text-xs text-subtle">
-            <span className="font-mono tabular-nums">{open.length}</span> open · Drag across priority lanes to override
+          <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-brand">Priority lanes</p>
+          <h2 className="mt-1.5 font-display text-[clamp(1.9rem,2.6vw,2.5rem)] leading-none tracking-[-0.03em] text-fg">
+            What deserves today.
+          </h2>
+          <p className="mt-2 text-xs text-subtle">
+            <span className="font-mono tabular-nums text-fg">{open.length}</span> open · drag across lanes to override
           </p>
         </div>
 
@@ -150,7 +153,7 @@ export function TasksView() {
               value={cat}
               aria-label="Filter tasks by category"
               onChange={(e) => setCat(e.target.value as Category | "all")}
-              className="cursor-pointer bg-transparent text-fg focus:outline-none"
+              className="cursor-pointer rounded-sm bg-transparent text-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
             >
               <option value="all">All categories</option>
               {settings.categories.map((c) => (
@@ -196,20 +199,25 @@ export function TasksView() {
             {PRIORITIES.map((p) => {
               const items = open.filter((t) => t.priorityResult.priority === p);
               return (
-                <div key={p} className="space-y-2.5 rounded-2xl border border-border bg-bg-elevated/60 p-3">
-                  <div className="flex items-center justify-between px-1">
+                <div
+                  key={p}
+                  className="space-y-2.5 rounded-xl border border-paper/10 bg-surface/40 p-3"
+                >
+                  <div className="flex items-center justify-between border-b border-paper/10 px-1 pb-2.5">
                     <div className="flex items-center gap-2">
-                      <span className={cn("h-2 w-2 rounded-full bg-current", PRIORITY_ACCENT[p])} />
-                      <span className="text-sm font-semibold text-fg">{PRIORITY_LABEL[p]}</span>
+                      <span className={cn("h-1.5 w-1.5 bg-current", PRIORITY_ACCENT[p])} />
+                      <span className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-fg">
+                        {PRIORITY_LABEL[p]}
+                      </span>
                     </div>
-                    <span className="rounded-full bg-surface-2 px-2 py-0.5 font-mono text-[11px] tabular-nums text-subtle">
-                      {items.length}
+                    <span className="font-mono text-[10px] tabular-nums text-subtle">
+                      {String(items.length).padStart(2, "0")}
                     </span>
                   </div>
 
                   <DroppableColumn id={p}>
                     {items.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-border py-8 text-center text-xs text-subtle">
+                      <div className="rounded-lg border border-dashed border-paper/12 py-8 text-center font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">
                         Drop here
                       </div>
                     ) : (

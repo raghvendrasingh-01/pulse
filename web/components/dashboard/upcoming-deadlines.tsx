@@ -34,7 +34,6 @@ export function UpcomingDeadlines() {
               key={t.id}
               type="button"
               onClick={() => setEditingTask(t)}
-              aria-label={`Edit task ${t.title}`}
               className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-surface/60"
             >
               <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg", meta.bg)}>

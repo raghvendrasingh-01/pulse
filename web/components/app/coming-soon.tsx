@@ -7,7 +7,7 @@ export function ComingSoon({ title, note }: { title: string; note: string }) {
     <Card className="grid place-items-center py-24 text-center">
       <div className="max-w-md px-6">
         <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-brand to-brand-3">
-          <Sparkles className="h-6 w-6 text-white" />
+          <Sparkles className="h-6 w-6 text-ink" />
         </div>
         <h2 className="mt-4 font-display text-xl font-semibold text-fg">{title}</h2>
         <p className="mt-2 text-sm text-muted">{note}</p>

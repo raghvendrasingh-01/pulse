@@ -88,13 +88,15 @@ export function NotificationCenter() {
         type="button"
         onClick={toggleOpen}
         className="relative grid h-9 w-9 place-items-center rounded-xl border border-border bg-surface/75 text-muted transition hover:border-fg hover:text-fg"
-        aria-label={unread > 0 ? `Notifications (${unread} unread)` : "Notifications"}
         aria-expanded={open}
         aria-haspopup="dialog"
       >
-        <Bell className="h-4.5 w-4.5" />
+        <span className="sr-only">
+          {unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+        </span>
+        <Bell className="h-4.5 w-4.5" aria-hidden="true" />
         {unread > 0 && (
-          <span className="absolute right-2 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-critical px-1 text-[9px] font-semibold text-white ring-2 ring-bg">
+          <span className="absolute right-2 top-2 grid h-4 min-w-4 place-items-center rounded-full bg-critical px-1 text-[9px] font-semibold text-ink ring-2 ring-bg">
             {unread}
           </span>
         )}
@@ -109,7 +111,7 @@ export function NotificationCenter() {
             transition={{ duration: 0.18 }}
             role="dialog"
             aria-label="Notifications"
-            className="glass-strong absolute right-0 top-12 z-50 w-80 rounded-2xl p-2 shadow-[0_28px_70px_-24px_rgba(25,21,16,0.45)]"
+            className="glass-strong absolute right-0 top-12 z-50 w-80 rounded-2xl p-2 shadow-[0_28px_70px_-24px_rgba(0,0,0,0.65)]"
           >
             <div className="flex items-center justify-between px-2 py-1.5">
               <p className="font-display text-xl tracking-tight text-fg">Notifications</p>

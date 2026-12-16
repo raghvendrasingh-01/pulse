@@ -1,32 +1,27 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import {
-  Sparkles,
+  ArrowDown,
   ArrowRight,
-  Play,
-  Zap,
   CalendarClock,
+  Play,
   ShieldAlert,
-  Flame,
-  Check,
+  Sparkles,
 } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { RadialGauge } from "@/components/ui/radial-gauge";
 import { enterDemoMode } from "@/lib/auth";
-import StarBorder from "@/components/reactbits/StarBorder";
-import RotatingText from "@/components/reactbits/RotatingText";
-import ShinyText from "@/components/reactbits/ShinyText";
-import CountUp from "@/components/reactbits/CountUp";
-import LightRays from "@/components/reactbits/LightRays";
+import { LiveClock } from "@/components/ui/live-clock";
+import { SplitFlapClock } from "@/components/ui/split-flap-clock";
+import Radar from "@/components/reactbits/Radar";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
 export function Hero() {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
 
   const handleDemo = () => {
     enterDemoMode();
@@ -34,332 +29,350 @@ export function Hero() {
   };
 
   return (
-    <section className="relative overflow-hidden px-4 pb-24 pt-28 sm:pt-32">
-      <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
-        <div className="bg-grid absolute inset-x-0 top-0 h-[680px] opacity-70" />
-        <div className="absolute -right-40 top-24 hidden h-[560px] w-[560px] rounded-full bg-[radial-gradient(circle,rgba(196,58,20,0.13),transparent_65%)] lg:block" />
-        <div className="absolute right-16 top-36 hidden h-[360px] w-[360px] rounded-full border border-brand/15 lg:block" />
-        <div className="absolute right-32 top-52 hidden h-[296px] w-[296px] rounded-full border border-dashed border-fg/10 lg:block" />
+    <section className="relative overflow-hidden bg-ink text-paper">
+      {/* Atmosphere */}
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div className="absolute inset-0 bg-grid-ink opacity-60" />
+        <div className="absolute -right-[22%] top-[-18%] h-[980px] w-[980px] rounded-full bg-guilloche opacity-45 [mask-image:radial-gradient(circle,#000_0%,transparent_68%)]" />
+        <div className="absolute left-1/2 top-1/3 h-[560px] w-[560px] -translate-x-1/2 rounded-full bg-brand/[0.07] blur-[130px]" />
+        <div className="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-ink via-ink/85 to-transparent" />
+        <div className="absolute right-10 top-24 hidden h-[420px] w-px bg-gradient-to-b from-transparent via-paper/15 to-transparent lg:block" />
+        <div className="absolute right-8 top-24 hidden font-mono text-[8px] uppercase tracking-[0.3em] text-paper/45 [writing-mode:vertical-rl] lg:block">
+          Calibrated · 2026 · Local
+        </div>
       </div>
 
-      <div className="relative mx-auto max-w-7xl">
-        <div className="flex items-center justify-between gap-4 border-y border-fg/15 py-2.5 font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
-          <span className="inline-flex items-center gap-2 text-fg">
-            <span className="h-1.5 w-1.5 rounded-full bg-brand" /> The Daily Edition
+      <div className="relative mx-auto max-w-[1500px] px-5 pb-10 pt-28 sm:px-8 sm:pt-32">
+        {/* Masthead */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.6 }}
+          className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-y border-paper/12 py-2.5 font-mono text-[9px] uppercase tracking-[0.2em] text-paper/55"
+        >
+          <span className="inline-flex items-center gap-2 text-paper/70">
+            <span className="h-1.5 w-1.5 rounded-full bg-brand animate-blink" />
+            Pulse — AI Chief of Staff
           </span>
-          <span className="hidden md:inline">Vol. 01 · Issue 04 · Executive Intelligence</span>
-          <span className="hidden text-subtle sm:inline">Plans your day. Protects your deadlines.</span>
-        </div>
+          <span className="hidden md:inline">Precision timekeeping for unreliable calendars</span>
+          <span className="inline-flex items-center gap-2">
+            <span className="text-brand-2">●</span> Local engine · online
+            <LiveClock className="ml-1 text-paper/55" />
+          </span>
+        </motion.div>
 
-        <div className="grid items-end gap-10 pb-2 pt-10 lg:grid-cols-12 lg:gap-8 lg:pt-14">
-          <div className="lg:col-span-8">
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
+        <div className="grid items-start gap-12 pb-4 pt-10 lg:grid-cols-12 lg:gap-8 lg:pt-14">
+          {/* Statement */}
+          <div className="lg:col-span-7">
+            <motion.p
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, ease }}
-              className="flex flex-wrap items-center gap-x-3 gap-y-2"
+              className="inline-flex items-center gap-2.5 border border-brand/35 bg-brand/[0.08] px-2.5 py-1.5 font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-brand-bright"
             >
-              <span className="inline-flex items-center gap-2 rounded-md border border-brand/25 bg-brand/[0.07] px-2.5 py-1">
-                <Sparkles className="h-3 w-3 text-brand" />
-                <ShinyText
-                  text="Executive Intelligence"
-                  color="#C43A14"
-                  shineColor="#F5B08A"
-                  speed={3.6}
-                  trigger="view"
-                  className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em]"
-                />
-              </span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-subtle">
-                Priority · Risk · Smart Scheduling
-              </span>
-            </motion.div>
+              <Sparkles className="h-3 w-3" />
+              The last-minute life saver
+            </motion.p>
 
-            <h1 className="mt-7 font-display text-[clamp(3.9rem,9.2vw,8.8rem)] leading-[0.86] tracking-[-0.035em] text-fg">
-              <span className="sr-only">Never miss a deadline again.</span>
-              <motion.span
-                aria-hidden="true"
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.65, ease, delay: 0.05 }}
-                className="block"
-              >
-                Never miss
-              </motion.span>
-              <motion.span
-                aria-hidden="true"
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.65, ease, delay: 0.13 }}
-                className="mt-1 flex flex-wrap items-baseline gap-x-[0.22em]"
-              >
-                <span>a</span>
-                <RotatingText
-                  texts={["deadline", "interview", "thesis", "promise"]}
-                  rotationInterval={2600}
-                  staggerDuration={0.02}
-                  splitBy="characters"
-                  transition={{ type: "spring", damping: 22, stiffness: 280 }}
-                  initial={{ y: "110%", opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: "-120%", opacity: 0 }}
-                  mainClassName="inline-flex items-baseline italic text-brand"
-                  elementLevelClassName="leading-[0.86]"
-                />
-              </motion.span>
-              <motion.span
-                aria-hidden="true"
-                initial={{ opacity: 0, y: 24 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.65, ease, delay: 0.21 }}
-                className="mt-1 block italic text-fg/90"
-              >
-                again<span className="not-italic text-brand">.</span>
-              </motion.span>
+            <h1 className="mt-7 font-display text-[clamp(4.1rem,9.1vw,9.4rem)] leading-[0.8] tracking-[-0.045em] text-paper">
+              <span className="sr-only">Time is the only deadline.</span>
+              {[
+                { text: "Time is", cls: "", delay: 0.06 },
+                { text: "the only", cls: "italic text-brand-bright", delay: 0.14 },
+                { text: "deadline", cls: "", delay: 0.22 },
+              ].map((line) => (
+                <motion.span
+                  key={line.text}
+                  aria-hidden="true"
+                  initial={{ opacity: 0, y: 30 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.7, ease, delay: line.delay }}
+                  className={cn("block", line.cls)}
+                >
+                  {line.text}
+                  {line.text === "deadline" && <span className="text-brand">.</span>}
+                </motion.span>
+              ))}
             </h1>
+
+            <div className="mt-9 grid gap-8 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] xl:items-end">
+              <motion.div
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, ease, delay: 0.3 }}
+                className="min-w-0"
+              >
+                <p className="max-w-md text-[15px] leading-relaxed text-paper/60">
+                  Pulse is the AI chief of staff that plans your day, defends your
+                  calendar, and moves <em className="text-paper">before</em> your deadlines do.
+                  Not another to-do list.
+                </p>
+                <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+                  <button
+                    type="button"
+                    onClick={handleDemo}
+                    className={cn(
+                      buttonVariants({ size: "lg" }),
+                      "cta-sheen group h-12 justify-between gap-4 border-brand bg-brand px-5 text-ink shadow-[4px_4px_0_0_var(--color-paper)] hover:border-brand hover:bg-brand-bright hover:shadow-[6px_6px_0_0_var(--color-paper)]"
+                    )}
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Play className="h-4 w-4" />
+                      Enter the live workspace
+                    </span>
+                    <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                  </button>
+                  <a
+                    href="#how"
+                    className={cn(
+                      buttonVariants({ variant: "ghost", size: "lg" }),
+                      "h-12 justify-center gap-2 border border-paper/15 px-5 text-paper/70 hover:border-paper/35 hover:bg-paper/[0.05] hover:text-paper"
+                    )}
+                  >
+                    See the method
+                    <ArrowDown className="h-4 w-4" />
+                  </a>
+                </div>
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6, ease, delay: 0.4 }}
+                className="min-w-0 border-l border-paper/12 pl-5"
+              >
+                <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-paper/55">
+                  Operating principle
+                </p>
+                <p className="mt-2 font-display text-[22px] leading-[1.12] tracking-tight text-paper/85">
+                  Most tools remember.{" "}
+                  <span className="italic text-brand-bright">Pulse intervenes.</span>
+                </p>
+                <p className="mt-3 font-mono text-[9px] uppercase leading-relaxed tracking-[0.12em] text-paper/50">
+                  No signup wall · deterministic intelligence
+                  <br />
+                  Optional GPT · optional calendar
+                </p>
+              </motion.div>
+            </div>
+
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.7, delay: 0.55 }}
+              className="mt-10 flex flex-wrap items-center gap-x-7 gap-y-3 border-t border-paper/10 pt-4 font-mono text-[9px] uppercase tracking-[0.14em] text-paper/55"
+            >
+              <span><span className="text-paper">94%</span> deadlines met</span>
+              <span><span className="text-paper">5.2h</span> reclaimed / week</span>
+              <span><span className="text-paper">60s</span> to a full plan</span>
+              <span className="text-brand-2">All systems nominal</span>
+            </motion.div>
           </div>
 
+          {/* Instrument cluster */}
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
+            initial={{ opacity: 0, y: 34 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease, delay: 0.22 }}
-            className="lg:col-span-4 lg:pb-2"
+            transition={{ duration: 0.9, ease, delay: 0.35 }}
+            className="relative lg:col-span-5"
           >
-            <div className="border-l-2 border-brand pl-5 sm:pl-6">
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-brand">
-                A chief of staff, in software
-              </p>
-              <p className="mt-3 max-w-md text-base leading-relaxed text-muted sm:text-[17px]">
-                Pulse is the AI Chief of Staff that runs your day — planning your schedule,
-                prioritizing high-leverage work, and predicting missed deadlines before they happen.
-              </p>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <StarBorder
-                  as="button"
-                  type="button"
-                  onClick={handleDemo}
-                  theme="dark"
-                  backgroundColor="#14110E"
-                  textColor="#F2EDE2"
-                  borderColor="rgba(20,17,14,0.25)"
-                  color="#FF7A4D"
-                  trailColor="#F2EDE2"
-                  duration={5}
-                  thickness={1.25}
-                  radius={12}
-                  glow={0.8}
-                  className="justify-center text-sm font-semibold"
-                >
-                  <Play className="h-4 w-4" />
-                  Explore Live Demo
-                  <ArrowRight className="h-4 w-4" />
-                </StarBorder>
-                <Link
-                  href="/login"
-                  className={cn(buttonVariants({ size: "lg", variant: "secondary" }), "justify-center")}
-                >
-                  Sign in with Clerk
-                </Link>
+            <div className="relative">
+              <div
+                aria-hidden="true"
+                className="absolute -inset-2 border border-paper/[0.07]"
+              />
+              <div className="relative overflow-hidden border border-paper/15 bg-[#0a0c0e] shadow-[14px_14px_0_0_rgba(255,90,31,0.14),0_40px_90px_-40px_#000]">
+                {/* Console header */}
+                <div className="flex items-center justify-between gap-3 border-b border-paper/10 px-4 py-2.5">
+                  <span className="inline-flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.16em] text-paper/50">
+                    <span className="flex gap-1" aria-hidden="true">
+                      <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-brand-3" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-brand-2" />
+                    </span>
+                    Pulse / Mission Control
+                  </span>
+                  <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-paper/50">
+                    Ref. 001 · Local
+                  </span>
+                </div>
+
+                {/* Clock + date */}
+                <div className="flex items-end justify-between gap-3 border-b border-paper/10 px-4 py-3.5">
+                  <div>
+                    <p className="font-mono text-[8px] uppercase tracking-[0.18em] text-paper/55">
+                      Local time / 24h
+                    </p>
+                    <SplitFlapClock className="mt-1.5" fontSize={26} />
+                  </div>
+                  <div className="text-right">
+                    <p className="font-mono text-[8px] uppercase tracking-[0.18em] text-paper/55">
+                      Next deadline
+                    </p>
+                    <p className="mt-1 font-mono text-[22px] leading-none tracking-[-0.04em] text-brand-bright tabular-nums">
+                      06:12:44
+                    </p>
+                    <p className="mt-1 font-mono text-[8px] uppercase tracking-[0.12em] text-paper/50">
+                      DS Assignment 3
+                    </p>
+                  </div>
+                </div>
+
+                {/* Radar */}
+                <div className="relative aspect-[1.08/1] overflow-hidden bg-[#07090a]">
+                  <div
+                    className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(255,90,31,0.10),transparent_68%)]"
+                    aria-hidden="true"
+                  />
+                  <Radar
+                    className="absolute inset-0"
+                    color="#FF7A4D"
+                    backgroundColor="transparent"
+                    mode="sweep"
+                    speed={0.7}
+                    trail={0.5}
+                    scale={0.92}
+                    ringCount={5}
+                    spokeCount={12}
+                    ticks
+                    targets={7}
+                    clutter={0.5}
+                    glow={1.1}
+                    brightness={1.05}
+                    gridOpacity={0.8}
+                    lineWidth={0.8}
+                    mouseInteraction
+                    intro
+                    grain={0.02}
+                    opacity={0.95}
+                  />
+                  <div className="pointer-events-none absolute inset-0">
+                    <span className="absolute left-3 top-3 font-mono text-[8px] uppercase tracking-[0.18em] text-paper/45">
+                      Deadline radar / live sweep
+                    </span>
+                    <span className="absolute right-3 top-3 font-mono text-[8px] uppercase tracking-[0.16em] text-brand-2">
+                      ● 7 contacts
+                    </span>
+                    <span className="absolute bottom-3 left-3 h-px w-10 bg-paper/25" />
+                    <span className="absolute bottom-3 right-3 font-mono text-[8px] uppercase tracking-[0.16em] text-paper/55">
+                      360° · 2.4h horizon
+                    </span>
+                  </div>
+                </div>
+
+                {/* Risk callout */}
+                <div className="grid grid-cols-[1fr_auto] items-center gap-4 border-t border-paper/10 bg-brand/[0.07] px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="inline-flex items-center gap-1.5 font-mono text-[8px] font-semibold uppercase tracking-[0.16em] text-brand-bright">
+                      <ShieldAlert className="h-3 w-3" />
+                      At risk · start now
+                    </p>
+                    <p className="mt-1 truncate font-display text-[19px] leading-tight tracking-tight text-paper">
+                      DS Assignment 3
+                      <span className="text-paper/55"> — 6h work, 2h free.</span>
+                    </p>
+                  </div>
+                  <div className="border-l border-brand/25 pl-4 text-right">
+                    <p className="font-mono text-[30px] leading-none tracking-[-0.05em] text-brand-bright tabular-nums">
+                      72<span className="text-[13px]">%</span>
+                    </p>
+                    <p className="mt-1 font-mono text-[7px] uppercase tracking-[0.18em] text-paper/55">
+                      miss risk
+                    </p>
+                  </div>
+                </div>
+
+                {/* Readouts */}
+                <div className="grid grid-cols-3 divide-x divide-paper/10 border-t border-paper/10">
+                  {[
+                    { label: "Focus today", value: "4.2", unit: "h", tone: "text-paper" },
+                    { label: "Protected", value: "3", unit: "blocks", tone: "text-brand-2" },
+                    { label: "Tasks open", value: "9", unit: "items", tone: "text-paper" },
+                  ].map((r) => (
+                    <div key={r.label} className="px-3.5 py-3">
+                      <p className="font-mono text-[7px] uppercase tracking-[0.16em] text-paper/50">
+                        {r.label}
+                      </p>
+                      <p className={cn("mt-1 font-mono text-[19px] leading-none tabular-nums", r.tone)}>
+                        {r.value}
+                        <span className="ml-1 text-[8px] uppercase tracking-[0.1em] text-paper/50">
+                          {r.unit}
+                        </span>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between border-t border-paper/10 px-4 py-2 font-mono text-[8px] uppercase tracking-[0.14em] text-paper/45">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CalendarClock className="h-3 w-3" />
+                    Recalculated 09:41:07
+                  </span>
+                  <span>Risk engine · v4</span>
+                </div>
               </div>
-              <p className="mt-4 font-mono text-[10px] uppercase leading-relaxed tracking-[0.12em] text-subtle">
-                1-click live demo workspace · No signup wall · Deterministic + LLM intelligence
-              </p>
+
+              {/* Floating directive — layered instrument note */}
+              <motion.div
+                animate={reduceMotion ? undefined : { y: [0, -6, 0] }}
+                transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
+                className="absolute -left-10 top-[36%] hidden w-44 border border-paper/15 bg-ink-2 p-3.5 shadow-[6px_6px_0_0_var(--color-brand)] xl:block"
+              >
+                <p className="font-mono text-[8px] uppercase tracking-[0.18em] text-brand">
+                  Directive 04
+                </p>
+                <p className="mt-1.5 font-display text-[20px] leading-[1.05] tracking-tight text-paper">
+                  Clear the evening. <em className="text-brand-bright">Start now.</em>
+                </p>
+                <div className="mt-2.5 flex items-center gap-1.5 border-t border-paper/10 pt-2 font-mono text-[8px] uppercase tracking-[0.1em] text-paper/55">
+                  <span className="h-1 w-1 rounded-full bg-brand-2" />
+                  Auto-scheduled
+                </div>
+              </motion.div>
+
+            </div>
+
+            <div className="mt-8 flex items-center justify-between gap-3 border-t border-paper/10 pt-3 font-mono text-[8px] uppercase tracking-[0.16em] text-paper/50">
+              <span>Fig. 01 — the day, under control</span>
+              <span className="inline-flex items-center gap-1.5 text-brand-2">
+                <span className="h-1 w-1 rounded-full bg-brand-2" />
+                Live
+              </span>
             </div>
           </motion.div>
         </div>
-
-        <HeroVisual />
       </div>
+
+      {/* Ticker */}
+      <div className="relative border-y border-paper/10 bg-paper/[0.02] py-2.5">
+        <div className="marquee-mask flex overflow-hidden">
+          <div className="flex w-max shrink-0 animate-ticker items-center">
+            {[0, 1].map((copy) => (
+              <div key={copy} className="flex items-center" aria-hidden={copy === 1}>
+                {[
+                  "Deadline radar",
+                  "Auto-scheduler",
+                  "Jarvis command",
+                  "Focus protection",
+                  "Risk scoring",
+                  "Weekly autopsy",
+                  "Habit streaks",
+                  "Calendar sync",
+                ].map((item, i) => (
+                  <span
+                    key={`${copy}-${item}`}
+                    className="flex items-center gap-6 px-6 font-mono text-[9px] uppercase tracking-[0.22em] text-paper/45"
+                  >
+                    <span className={i % 4 === 0 ? "text-brand" : "text-paper/45"}>✳</span>
+                    {item}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
     </section>
   );
 }
-
-function HeroVisual() {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 38 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.85, ease, delay: 0.28 }}
-      className="relative mx-auto mt-16 max-w-6xl sm:mt-20"
-    >
-      <div
-        aria-hidden="true"
-        className="absolute -inset-x-3 bottom-[-14px] top-8 rounded-2xl border border-fg/12 bg-brand/[0.06] sm:-inset-x-5"
-      />
-
-      <motion.div
-        animate={{ y: [0, -8, 0] }}
-        transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -left-7 top-24 z-20 hidden w-44 rotate-[-3deg] rounded-xl border border-fg bg-surface p-4 text-left shadow-[5px_5px_0_0_var(--color-fg)] xl:block"
-      >
-        <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-subtle">Productivity</p>
-        <p className="mt-1 flex items-baseline gap-2 font-display text-[42px] leading-none tracking-tight text-fg">
-          <CountUp to={87} duration={1.8} />
-          <span className="font-mono text-xs font-semibold text-low">+12</span>
-        </p>
-        <p className="mt-1.5 text-[11px] text-muted">this week · personal best</p>
-      </motion.div>
-
-      <motion.div
-        animate={{ y: [0, 9, 0] }}
-        transition={{ duration: 6.5, repeat: Infinity, ease: "easeInOut" }}
-        className="absolute -right-7 bottom-16 z-20 hidden w-40 rotate-[2.5deg] rounded-xl border border-fg bg-[#F2C14E] p-4 text-left text-ink shadow-[5px_5px_0_0_var(--color-fg)] xl:block"
-      >
-        <p className="inline-flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-ink/65">
-          <Flame className="h-3 w-3" /> Streak
-        </p>
-        <p className="mt-1 flex items-baseline gap-1.5 font-display text-[42px] leading-none tracking-tight">
-          <CountUp to={12} duration={1.8} />
-          <span className="font-mono text-xs font-semibold">days</span>
-        </p>
-        <p className="mt-1.5 text-[11px] text-ink/65">shipping every day</p>
-      </motion.div>
-
-      <div className="relative overflow-hidden rounded-2xl border border-fg bg-ink text-bg shadow-[10px_10px_0_0_var(--color-brand)]">
-        <div className="pointer-events-none absolute inset-0 opacity-55" aria-hidden="true">
-          <LightRays
-            raysOrigin="top-right"
-            raysColor="#FF7A4D"
-            raysSpeed={0.5}
-            lightSpread={0.65}
-            rayLength={1.2}
-            rayDensity={0.9}
-            tilt={-8}
-            glow={0.85}
-            haze={0.3}
-            intensity={0.9}
-            pulsating={false}
-            noiseAmount={0}
-          />
-        </div>
-
-        <div className="relative z-10 flex items-center justify-between gap-3 border-b border-bg/10 px-4 py-3 sm:px-5">
-          <div className="flex items-center gap-3">
-            <span className="flex gap-1.5" aria-hidden="true">
-              <span className="h-2 w-2 rounded-full bg-brand-bright" />
-              <span className="h-2 w-2 rounded-full bg-[#F2C14E]/80" />
-              <span className="h-2 w-2 rounded-full bg-bg/25" />
-            </span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-bg/50">
-              Pulse / Command Center
-            </span>
-          </div>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-bg/45">
-            Mon · 09:41
-          </span>
-        </div>
-
-        <div className="relative z-10 grid gap-4 p-4 sm:p-5 lg:grid-cols-[1.45fr_1fr]">
-          <div className="rounded-xl border border-bg/10 bg-bg/[0.025] p-4 sm:p-5">
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p className="font-display text-[24px] leading-tight tracking-tight text-bg">
-                  Today · AI-generated plan
-                </p>
-                <p className="mt-0.5 text-xs text-bg/50">
-                  Built around 3 meetings &amp; 2 critical deadlines
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-1 rounded-md border border-brand-bright/35 bg-brand-bright/10 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-brand-bright">
-                <Zap className="h-3 w-3" /> Optimized
-              </span>
-            </div>
-            <div className="space-y-2">
-              {SCHEDULE.map((s, i) => (
-                <motion.div
-                  key={s.label}
-                  initial={{ opacity: 0, x: -12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.55 + i * 0.08, ease }}
-                  className="flex items-center gap-3 rounded-xl border border-bg/10 bg-bg/[0.045] px-3 py-2.5"
-                >
-                  <span className="w-11 shrink-0 font-mono text-[10px] tabular-nums text-bg/45">{s.time}</span>
-                  <span className={cn("h-7 w-1 shrink-0 rounded-full", s.bar)} />
-                  <span className="flex-1 truncate text-sm text-bg/90">{s.label}</span>
-                  {s.tag && (
-                    <span className={cn("rounded px-1.5 py-0.5 font-mono text-[9px] font-medium tracking-wide", s.tagCls)}>
-                      {s.tag}
-                    </span>
-                  )}
-                </motion.div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-4">
-            <div className="relative flex flex-1 flex-col items-center justify-center rounded-xl border border-fg/10 bg-bg p-4 text-center text-fg shadow-[inset_0_1px_0_rgb(255_255_255_/_0.8)] sm:p-5">
-              <div className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-critical">
-                <ShieldAlert className="h-3.5 w-3.5" /> Deadline Radar
-              </div>
-              <RadialGauge value={77} size={142} stroke={10} sublabel="miss risk" className="my-2" />
-              <p className="max-w-[240px] font-display text-[20px] leading-snug text-fg">
-                DS Assignment 3 <span className="text-muted">— start now or it slips.</span>
-              </p>
-              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-critical/20 bg-critical/[0.06] px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.08em] text-critical">
-                <span className="h-1.5 w-1.5 rounded-full bg-critical" /> 6h work · 2h free
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 rounded-xl border border-bg/10 bg-bg/[0.045] px-4 py-3 text-xs text-bg/65">
-              <CalendarClock className="h-5 w-5 shrink-0 text-[#F2C14E]" />
-              <p>
-                Pulse moved <span className="font-medium text-bg">DP prep</span> to tonight to protect
-                your deadline.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-t border-bg/10 px-4 py-3 font-mono text-[10px] uppercase tracking-[0.12em] text-bg/40 sm:px-5">
-          <span className="inline-flex items-center gap-1.5">
-            <Check className="h-3 w-3 text-[#7BDCB5]" /> 3 deep-work blocks protected
-          </span>
-          <span>Risk recalculated in real time</span>
-        </div>
-      </div>
-
-      <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-fg/15 pt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-subtle">
-        <span>Fig. 01 — The morning edition</span>
-        <span>Fully interactive workspace · no signup</span>
-      </div>
-    </motion.div>
-  );
-}
-
-const SCHEDULE = [
-  {
-    time: "09:00",
-    label: "Team standup",
-    bar: "bg-[#6B9BFF]",
-    tag: "MEETING",
-    tagCls: "bg-[#6B9BFF]/15 text-[#9BBDFF]",
-  },
-  {
-    time: "09:30",
-    label: "Deep work — DS Assignment 3",
-    bar: "bg-[#FF7A4D]",
-    tag: "RESCUE",
-    tagCls: "bg-[#FF7A4D]/15 text-[#FF9E7F]",
-  },
-  {
-    time: "11:00",
-    label: "Algorithms lecture",
-    bar: "bg-[#F2C14E]",
-    tag: "FOCUS",
-    tagCls: "bg-[#F2C14E]/15 text-[#F2C14E]",
-  },
-  {
-    time: "13:30",
-    label: "Interview prep — DP",
-    bar: "bg-[#E6A23C]",
-    tag: "PRIORITY",
-    tagCls: "bg-[#E6A23C]/15 text-[#EBB765]",
-  },
-  {
-    time: "15:15",
-    label: "Recovery break",
-    bar: "bg-[#7BDCB5]",
-    tag: "BREAK",
-    tagCls: "bg-[#7BDCB5]/15 text-[#7BDCB5]",
-  },
-];

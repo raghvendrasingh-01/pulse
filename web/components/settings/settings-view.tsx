@@ -62,6 +62,13 @@ export function SettingsView() {
     }
     setIsSyncing(true);
     try {
+      // Demo workspace: simulate the handshake locally instead of calling an
+      // API that requires a real Google grant.
+      if (!isSignedIn) {
+        await new Promise((resolve) => window.setTimeout(resolve, 450));
+        updateSettings({ calConnected: true });
+        return;
+      }
       const ok = await syncCalendar();
       if (ok) {
         updateSettings({ calConnected: true });
@@ -81,6 +88,11 @@ export function SettingsView() {
     }
     setIsTasksSyncing(true);
     try {
+      if (!isSignedIn) {
+        await new Promise((resolve) => window.setTimeout(resolve, 450));
+        updateSettings({ tasksConnected: true });
+        return;
+      }
       const ok = await syncGoogleTasks();
       if (ok) {
         updateSettings({ tasksConnected: true });
@@ -93,15 +105,18 @@ export function SettingsView() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto max-w-4xl space-y-4">
       <div>
-        <h2 className="font-display text-xl font-semibold text-fg">Settings</h2>
-        <p className="text-xs text-subtle">Tune how Pulse plans and nudges you.</p>
+        <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-brand">Calibration</p>
+        <h2 className="mt-1.5 font-display text-[clamp(1.9rem,2.6vw,2.5rem)] leading-none tracking-[-0.03em] text-fg">
+          Tune the instrument.
+        </h2>
+        <p className="mt-2 text-xs text-subtle">Shape how Pulse plans, nudges, and protects your time.</p>
       </div>
 
       <Section icon={User} title="Profile">
         <div className="flex items-center gap-4">
-          <div className="grid h-14 w-14 place-items-center rounded-2xl border border-brand/30 bg-brand text-lg font-semibold text-white">
+          <div className="grid h-14 w-14 place-items-center rounded-2xl border border-brand/30 bg-brand text-lg font-semibold text-ink">
             {user.initials}
           </div>
           <div className="flex-1">
@@ -123,7 +138,9 @@ export function SettingsView() {
           title="Google Calendar"
           desc={
             calConnected
-              ? "Connected — Pulse schedules around your events."
+              ? isSignedIn
+                ? "Connected — Pulse schedules around your events."
+                : "Demo sync — no external data leaves this browser."
               : "Sync meetings, classes and events."
           }
         >
@@ -146,7 +163,13 @@ export function SettingsView() {
         </Row>
         <Row
           title="Google Tasks"
-          desc={tasksConnected ? "Connected — Synced with your Google Tasks." : "Import your Google Tasks."}
+          desc={
+            tasksConnected
+              ? isSignedIn
+                ? "Connected — Synced with your Google Tasks."
+                : "Demo sync — no external data leaves this browser."
+              : "Import your Google Tasks."
+          }
         >
           <Button
             size="sm"
@@ -310,10 +333,13 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="glass card-sheen rounded-2xl p-5">
-      <div className="mb-4 flex items-center gap-2">
-        <Icon className="h-4 w-4 text-brand" />
-        <h3 className="font-display text-sm font-semibold text-fg">{title}</h3>
+    <section className="glass card-sheen rounded-2xl p-5 sm:p-6">
+      <div className="mb-4 flex items-center gap-2.5 border-b border-paper/10 pb-3">
+        <span className="grid h-7 w-7 place-items-center border border-paper/10 bg-paper/[0.03]">
+          <Icon className="h-3.5 w-3.5 text-brand" />
+        </span>
+        <h3 className="font-display text-[18px] leading-none tracking-tight text-fg">{title}</h3>
+        <span className="ml-auto font-mono text-[8px] uppercase tracking-[0.14em] text-subtle">Config</span>
       </div>
       <div className="space-y-3">{children}</div>
     </section>

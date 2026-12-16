@@ -8,13 +8,13 @@ const badgeVariants = cva(
   {
     variants: {
       tone: {
-        neutral: "border-border bg-bg-elevated text-muted",
-        brand: "border-brand/30 bg-brand/10 text-brand",
-        critical: "border-critical/30 bg-critical/10 text-critical",
-        high: "border-high/30 bg-high/10 text-high",
-        medium: "border-medium/30 bg-medium/10 text-medium",
-        low: "border-low/30 bg-low/10 text-low",
-        success: "border-success/30 bg-success/10 text-success",
+        neutral: "border-border bg-surface-2/70 text-muted",
+        brand: "border-brand/35 bg-brand/12 text-brand-bright",
+        critical: "border-critical/40 bg-critical/12 text-critical",
+        high: "border-high/40 bg-high/12 text-high",
+        medium: "border-medium/40 bg-medium/12 text-medium",
+        low: "border-low/40 bg-low/12 text-low",
+        success: "border-success/40 bg-success/12 text-success",
       },
     },
     defaultVariants: { tone: "neutral" },

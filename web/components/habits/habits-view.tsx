@@ -13,7 +13,7 @@ import {
   Plus,
   type LucideIcon,
 } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useStore } from "@/components/providers/demo-store";
 import { computeStreak, weeklyCount, habitStrip } from "@/lib/metrics";
 import { Dialog } from "@/components/ui/dialog";
@@ -86,13 +86,21 @@ export function HabitsView() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold text-fg">Habits</h2>
-          <p className="text-xs text-subtle">Small daily wins compound. Keep the streak alive.</p>
+          <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-brand">Momentum</p>
+          <h2 className="mt-1.5 font-display text-[clamp(1.9rem,2.6vw,2.5rem)] leading-none tracking-[-0.03em] text-fg">
+            Keep the streak.
+          </h2>
+          <p className="mt-2 text-xs text-subtle">Small daily wins compound. Hold the signal.</p>
         </div>
-        <div className="flex gap-3">
-          <Stat label="Active habits" value={habits.length} />
-          <Stat label="Best streak" value={`${bestStreak}d`} accent="text-high" />
-          <Stat label="This week" value={`${weekPct}%`} accent="text-brand-2" />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex gap-3">
+            <Stat label="Active habits" value={habits.length} />
+            <Stat label="Best streak" value={`${bestStreak}d`} accent="text-high" />
+            <Stat label="This week" value={`${weekPct}%`} accent="text-brand-2" />
+          </div>
+          <Button size="sm" onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" /> New habit
+          </Button>
         </div>
       </div>
 
@@ -108,6 +116,13 @@ export function HabitsView() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chart} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
                   <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" vertical={false} />
+                  <YAxis
+                    width={18}
+                    allowDecimals={false}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 9, fill: "var(--color-subtle)" }}
+                  />
                   <XAxis
                     dataKey="date"
                     tick={{ fontSize: 10, fill: "var(--color-subtle)" }}

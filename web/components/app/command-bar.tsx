@@ -249,6 +249,17 @@ export function CommandBar() {
 
   const actions: CommandAction[] = [];
 
+  // Navigation matches rank first: typing "tasks" must never create a task
+  // called "tasks". Mutating commands come after.
+  for (const nav of navMatches) {
+    actions.push({
+      id: `nav-${nav.href}`,
+      label: `Go to ${nav.label}`,
+      hint: nav.href,
+      icon: nav.icon,
+    });
+  }
+
   if (trimmed.length >= 2) {
     actions.push({
       id: "quick-add",
@@ -273,15 +284,6 @@ export function CommandBar() {
     icon: CalendarCheck2,
     tone: "text-low",
   });
-
-  for (const nav of navMatches) {
-    actions.push({
-      id: `nav-${nav.href}`,
-      label: `Go to ${nav.label}`,
-      hint: nav.href,
-      icon: nav.icon,
-    });
-  }
 
   function runAction(action: CommandAction) {
     if (action.id === "quick-add") {
@@ -324,7 +326,7 @@ export function CommandBar() {
             exit={{ opacity: 0 }}
             onClick={closeBar}
             aria-hidden="true"
-            className="fixed inset-0 bg-fg/40 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
           />
 
           <motion.div
@@ -335,14 +337,37 @@ export function CommandBar() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-border-strong bg-bg-elevated shadow-[0_30px_80px_-24px_rgba(25,21,16,0.5)]"
+            onKeyDown={(e) => {
+              if (e.key !== "Tab") return;
+              const items = Array.from(
+                e.currentTarget.querySelectorAll<HTMLElement>(
+                  'input, button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+                )
+              ).filter((el) => el.getClientRects().length > 0);
+              if (items.length === 0) return;
+              const first = items[0];
+              const last = items[items.length - 1];
+              if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+              } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+              }
+            }}
+            className="relative z-10 w-full max-w-xl overflow-hidden rounded-2xl border border-border-strong bg-bg-elevated shadow-[0_30px_90px_-20px_#000]"
           >
             <div className="flex items-center gap-3 border-b border-border px-4 py-3">
               <Search className="h-4 w-4 shrink-0 text-brand" />
               <input
                 ref={inputRef}
                 value={query}
+                role="combobox"
                 aria-label="Search views or ask Pulse AI"
+                aria-autocomplete="list"
+                aria-expanded="true"
+                aria-controls="command-bar-options"
+                aria-activedescendant={actions.length ? `command-option-${safeIndex}` : undefined}
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setSelectedIndex(0);
@@ -352,7 +377,7 @@ export function CommandBar() {
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder="Jump to a view, quick-add a task, or ask Pulse AI..."
-                className="flex-1 bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none"
+                className="min-w-0 flex-1 rounded-sm bg-transparent text-sm text-fg placeholder:text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-elevated"
               />
               <button
                 type="button"
@@ -418,17 +443,21 @@ export function CommandBar() {
               </div>
             )}
 
-            <div className="max-h-80 overflow-y-auto p-2">
+            <div id="command-bar-options" role="listbox" aria-label="Command results" className="max-h-80 overflow-y-auto p-2">
               {actions.map((action, idx) => {
                 const active = idx === safeIndex;
                 return (
                   <button
                     key={action.id}
+                    id={`command-option-${idx}`}
                     type="button"
+                    role="option"
+                    aria-selected={active}
+                    tabIndex={-1}
                     onMouseEnter={() => setSelectedIndex(idx)}
                     onClick={() => runAction(action)}
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors",
+                      "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-sm transition-colors",
                       active ? "bg-surface-2 text-fg" : "text-muted hover:bg-surface"
                     )}
                   >

@@ -2,237 +2,372 @@
 
 import type { CSSProperties } from "react";
 import {
-  ShieldAlert,
-  CalendarClock,
-  MessageSquareText,
-  Target,
-  Flame,
-  BarChart3,
-  Mic,
-  Bell,
-  BrainCircuit,
   ArrowUpRight,
+  BarChart3,
+  Bell,
+  CalendarClock,
+  Check,
+  Flame,
   LockKeyhole,
+  MessageSquareText,
+  Mic,
+  ShieldAlert,
+  Target,
+  Timer,
+  Zap,
 } from "lucide-react";
 import { Reveal } from "./reveal";
 import { RadialGauge } from "@/components/ui/radial-gauge";
 import SpotlightCard from "@/components/reactbits/SpotlightCard";
-import LightRays from "@/components/reactbits/LightRays";
+import BorderGlow from "@/components/reactbits/BorderGlow";
 import { cn } from "@/lib/utils";
 
 const SPOTLIGHT_STYLE = {
-  "--spotlight-card-surface": "var(--color-surface)",
-  "--spotlight-card-border": "var(--color-border)",
-  "--spotlight-card-shadow":
-    "inset 0 1px 0 rgb(255 255 255 / 0.75), 0 22px 44px -36px rgb(25 21 16 / 0.38)",
+  "--spotlight-card-surface": "#0a0c0e",
+  "--spotlight-card-border": "rgba(243,238,227,0.10)",
+  "--spotlight-card-shadow": "0 30px 60px -50px #000",
 } as CSSProperties;
 
-const FEATURES = [
+const MODULES = [
   {
-    icon: CalendarClock,
-    title: "Smart Scheduler",
-    body: "Auto-builds your day around meetings and free slots, with focus blocks and real breaks. Regenerate in one tap.",
-    tone: "text-brand",
-  },
-  {
-    icon: MessageSquareText,
-    title: "AI Planner Chat",
-    body: "“Plan my week — two assignments, an interview, and an exam.” Get a full daily plan back in seconds.",
-    tone: "text-medium",
-  },
-  {
-    icon: BrainCircuit,
-    title: "Accountability Coach",
-    body: "Checks in, reschedules what slipped, breaks big tasks down, and keeps you moving — kindly but relentlessly.",
-    tone: "text-high",
-  },
-  {
-    icon: Target,
-    title: "Goal Planner",
-    body: "“Crack a Google internship” becomes a milestone roadmap with a daily plan you will actually follow.",
-    tone: "text-low",
-  },
-  {
-    icon: Flame,
-    title: "Habits & Streaks",
-    body: "Track coding, reading, workouts and more. Streaks and weekly graphs keep momentum visible.",
-    tone: "text-critical",
-  },
-  {
-    icon: BarChart3,
-    title: "Productivity Analytics",
-    body: "Focus hours, completion rate, missed deadlines and sharp recommendations to improve every week.",
+    icon: Timer,
+    title: "Focus guard",
+    body: "Pinned deep-work blocks, protected from meetings, messages and your own worst instincts.",
+    detail: "3 blocks · 4.2h today",
     tone: "text-brand-2",
   },
   {
-    icon: Bell,
-    title: "Smart Reminders",
-    body: "Not “due tomorrow.” Instead: “2h on YouTube today — start in 30 minutes or you’ll miss it.”",
-    tone: "text-high",
+    icon: Flame,
+    title: "Habit telemetry",
+    body: "Streaks and weekly density for the routines that hold everything else together.",
+    detail: "12-day streak · 86%",
+    tone: "text-brand-3",
   },
   {
-    icon: Mic,
-    title: "Voice Capture",
-    body: "“Remind me to finish my assignment tomorrow evening.” Pulse turns it into a scheduled, prioritized task.",
-    tone: "text-medium",
+    icon: Target,
+    title: "Goal autopsies",
+    body: "Big outcomes become dated milestones, then daily work. Pulse measures the gap weekly.",
+    detail: "4 goals · 2 on pace",
+    tone: "text-brand-bright",
   },
 ];
 
+const ALSO = [
+  { icon: MessageSquareText, label: "Jarvis chat", note: "Plain-language control" },
+  { icon: Mic, label: "Voice capture", note: "Speak. It schedules." },
+  { icon: Bell, label: "Context nudges", note: "“Start now or it slips”" },
+  { icon: BarChart3, label: "Weekly autopsy", note: "Focus, completion, drift" },
+  { icon: CalendarClock, label: "Calendar sync", note: "Real meetings, real gaps" },
+  { icon: Zap, label: "Google Tasks", note: "Two-way, near-live" },
+];
+
 /**
- * Editorial bento feature grid. The lead card (Deadline Prediction) spans two
- * columns and shows a live gauge; the rest use React Bits spotlight cards.
+ * Capability sheet: one live risk instrument, two working modules, and a
+ * compact index of the rest. Deliberately not an eight-card grid.
  */
 export function Features() {
   return (
-    <section id="features" className="relative px-4 py-24 sm:py-28">
-      <div className="mx-auto max-w-7xl">
+    <section id="features" className="relative scroll-mt-24 overflow-hidden bg-ink px-5 py-24 text-paper sm:px-8 sm:py-28">
+      <div className="pointer-events-none absolute inset-0 bg-grid-ink opacity-40" aria-hidden="true" />
+      <div
+        className="pointer-events-none absolute -left-32 top-1/4 h-[480px] w-[480px] rounded-full bg-brand/[0.08] blur-[130px]"
+        aria-hidden="true"
+      />
+
+      <div className="relative mx-auto max-w-[1500px]">
         <Reveal>
-          <div className="flex flex-col justify-between gap-6 border-t-2 border-fg pt-5 md:flex-row md:items-end">
+          <div className="flex flex-col justify-between gap-6 border-t border-paper/15 pt-4 md:flex-row md:items-end">
             <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-brand">
-                01 / Capabilities
+              <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.2em] text-brand">
+                02 / Capability sheet
               </p>
-              <h2 className="mt-3 max-w-2xl font-display text-4xl leading-[0.95] tracking-tight text-fg sm:text-6xl">
-                An AI that <em className="text-brand">acts</em>,
+              <h2 className="mt-4 max-w-3xl font-display text-[clamp(2.8rem,5.7vw,5.6rem)] leading-[0.88] tracking-[-0.04em] text-paper">
+                An AI that <em className="text-brand-bright">acts</em>,
                 <br />
-                not just reminds.
+                not one that reminds.
               </h2>
             </div>
-            <p className="max-w-sm text-sm leading-relaxed text-muted md:pb-1.5">
-              Passive reminders get ignored. Pulse reads your calendar, does the math, and
-              intervenes before a deadline turns into a crisis.
+            <p className="max-w-sm text-sm leading-relaxed text-paper/50 md:pb-1.5">
+              Passive reminders get ignored. Pulse reads the calendar, does the math, and
+              intervenes before a deadline becomes a crisis.
             </p>
           </div>
         </Reveal>
 
-        <div className="mt-12 grid gap-4 md:grid-cols-3">
-          {/* Lead feature — spans 2 cols */}
-          <Reveal className="md:col-span-2">
-            <div className="relative h-full overflow-hidden rounded-2xl border border-ink bg-ink p-6 text-bg shadow-[6px_6px_0_0_var(--color-brand)] sm:p-8">
-              <div className="pointer-events-none absolute inset-0 bg-grid-ink opacity-50" aria-hidden="true" />
-              <div className="pointer-events-none absolute inset-0 opacity-55" aria-hidden="true">
-                <LightRays
-                  raysOrigin="top-right"
-                  raysColor="#FF7A4D"
-                  raysSpeed={0.45}
-                  lightSpread={0.65}
-                  rayLength={1.15}
-                  rayDensity={0.9}
-                  tilt={-8}
-                  glow={0.85}
-                  haze={0.3}
-                  intensity={0.85}
-                  pulsating={false}
-                  noiseAmount={0}
-                />
-              </div>
-              <div className="relative flex h-full flex-col gap-7 sm:flex-row sm:items-center">
-                <div className="flex-1">
-                  <span className="inline-flex items-center gap-2 rounded-md border border-brand-bright/35 bg-brand-bright/10 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-bright">
-                    <ShieldAlert className="h-3.5 w-3.5" /> Deadline Prediction
+        <div className="mt-10 grid gap-4 lg:grid-cols-12">
+          {/* Lead instrument */}
+          <Reveal className="lg:col-span-7">
+            <BorderGlow
+              backgroundColor="#0a0c0e"
+              borderRadius={8}
+              glowColor="20 100 60"
+              glowRadius={54}
+              glowIntensity={1.1}
+              coneSpread={30}
+              colors={["#ff5a1f", "#e5b454", "#c6f26b"]}
+              fillOpacity={0.3}
+              className="h-full p-0"
+            >
+              <div className="relative flex h-full flex-col p-6 sm:p-8">
+                <div className="pointer-events-none absolute inset-0 bg-grid-ink opacity-35" aria-hidden="true" />
+                <div className="relative flex items-start justify-between gap-4">
+                  <span className="inline-flex items-center gap-2 border border-brand/40 bg-brand/[0.09] px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-brand-bright">
+                    <ShieldAlert className="h-3.5 w-3.5" />
+                    Module 01 · Deadline radar
                   </span>
-                  <h3 className="mt-5 font-display text-3xl leading-[0.98] tracking-tight text-bg sm:text-[40px]">
-                    Risk scored before you <em className="text-brand-bright">fall behind.</em>
-                  </h3>
-                  <p className="mt-3 max-w-md text-sm leading-relaxed text-bg/65">
-                    Pulse compares work remaining against the free time actually left on your
-                    calendar and gives every deadline a live miss-risk score — with a plan to fix it.
-                  </p>
-                  <div className="mt-5 rounded-xl border border-bg/12 bg-bg/[0.055] p-3.5 text-xs leading-relaxed text-bg/65">
-                    <span className="font-mono font-semibold uppercase tracking-wide text-brand-bright">
-                      92% risk
-                    </span>{" "}
-                    · 6h of work, 2h free before tomorrow.{" "}
-                    <span className="text-bg">“Start immediately — I’ll clear your evening.”</span>
+                  <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-paper/30">
+                    Live · recalcs 4×/day
+                  </span>
+                </div>
+
+                <div className="relative mt-8 flex flex-col gap-7 sm:flex-row sm:items-center">
+                  <div className="flex-1">
+                    <h3 className="max-w-md font-display text-[clamp(2rem,3.2vw,3rem)] leading-[0.95] tracking-[-0.03em] text-paper">
+                      It sees the collision <em className="text-brand-bright">before you do.</em>
+                    </h3>
+                    <p className="mt-4 max-w-md text-sm leading-relaxed text-paper/55">
+                      Every task gets a miss-risk score: work remaining versus the free time
+                      genuinely left on your calendar. When the math turns, Pulse says so in
+                      plain language — and proposes the fix.
+                    </p>
+
+                    <div className="mt-6 inline-flex items-center gap-3 border border-brand/25 bg-brand/[0.07] px-3 py-2.5">
+                      <span className="grid h-7 w-7 shrink-0 place-items-center bg-brand text-ink">
+                        <Zap className="h-3.5 w-3.5" />
+                      </span>
+                      <p className="text-xs leading-snug text-paper/70">
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-brand-bright">
+                          92% risk ·
+                        </span>{" "}
+                        6h of work, 2h free.{" "}
+                        <span className="text-paper">“Start now — I’ll clear your evening.”</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0 self-center border border-paper/12 bg-ink p-3">
+                    <RadialGauge value={92} size={172} stroke={9} sublabel="miss risk" />
+                    <div className="mt-1 flex items-center justify-between border-t border-paper/10 px-1 pt-2 font-mono text-[7px] uppercase tracking-[0.14em] text-paper/30">
+                      <span>DS-3</span>
+                      <span className="text-brand-bright">critical</span>
+                    </div>
                   </div>
                 </div>
-                <div className="shrink-0 self-center rounded-full border border-bg/10 bg-bg p-2.5 text-fg shadow-[4px_4px_0_0_rgba(255,122,77,0.35)]">
-                  <RadialGauge value={92} size={158} stroke={11} sublabel="miss risk" />
+
+                <div className="relative mt-6 grid grid-cols-3 divide-x divide-paper/10 border-y border-paper/10 py-2.5">
+                  {[
+                    { k: "urgency", v: "0.82" },
+                    { k: "effort", v: "5.3h" },
+                    { k: "free", v: "3.6h" },
+                  ].map((m, i) => (
+                    <div key={m.k} className={i === 0 ? "pr-3" : "px-3"}>
+                      <p className="font-mono text-[7px] uppercase tracking-[0.16em] text-paper/25">{m.k}</p>
+                      <p className="mt-0.5 font-mono text-[15px] tabular-nums text-paper/75">{m.v}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="relative mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-paper/10 pt-4 font-mono text-[8px] uppercase tracking-[0.14em] text-paper/30">
+                  <span>Inputs · tasks + calendar + effort history</span>
+                  <span className="inline-flex items-center gap-1.5 text-brand-2">
+                    <span className="h-1 w-1 rounded-full bg-brand-2" />
+                    Always on
+                  </span>
                 </div>
               </div>
-            </div>
+            </BorderGlow>
           </Reveal>
 
-          {FEATURES.map((feature, i) => (
-            <Reveal key={feature.title} i={Math.min(i + 1, 4)} className="h-full">
-              <FeatureCard {...feature} n={i + 2} />
-            </Reveal>
-          ))}
-
-          <Reveal className="h-full md:col-span-2">
-            <div className="flex h-full flex-col justify-between gap-6 rounded-2xl border border-fg/15 bg-[#EAE2D2] p-6 sm:flex-row sm:items-center sm:p-8">
-              <div className="flex items-start gap-4">
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-fg/15 bg-surface text-brand shadow-[3px_3px_0_0_var(--color-fg)]">
-                  <LockKeyhole className="h-5 w-5" />
-                </span>
-                <div>
-                  <h3 className="font-display text-[28px] leading-[1.02] tracking-tight text-fg">
-                    Private by default. <em>Yours by design.</em>
-                  </h3>
-                  <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">
-                    Your tasks and calendar stay yours. Pulse uses them to build your plan —
-                    never to train shared models.
+          {/* Side modules */}
+          <div className="grid gap-4 lg:col-span-5">
+            <Reveal i={1}>
+              <SpotlightCard
+                theme="dark"
+                spotlightColor="#FF7A4D"
+                intensity={0.13}
+                spotlightSize={260}
+                softness={0.75}
+                borderGlow={0.5}
+                proximity={100}
+                shape="beam"
+                grain={0.1}
+                style={SPOTLIGHT_STYLE}
+                className="flex h-full flex-col p-6 sm:p-7"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-2 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-brand-2">
+                    <MessageSquareText className="h-3.5 w-3.5" />
+                    Module 02 · Jarvis
+                  </span>
+                  <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-paper/25">
+                    Cmd + K
+                  </span>
+                </div>
+                <p className="mt-5 font-display text-[clamp(1.6rem,2.4vw,2rem)] leading-[1.05] tracking-tight text-paper">
+                  “Plan my week — two assignments, an interview, an exam.”
+                </p>
+                <div className="mt-4 border-l-2 border-brand/60 pl-3">
+                  <p className="text-[13px] leading-relaxed text-paper/55">
+                    <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-brand-bright">
+                      Pulse →
+                    </span>{" "}
+                    “Done. 14 focus blocks, Monday is protected, the exam gets three
+                    deep-work mornings.”
                   </p>
                 </div>
-              </div>
-              <div className="flex flex-wrap gap-2 sm:max-w-[190px] sm:flex-col">
-                {["Row-scoped storage", "Clerk-secured auth", "No model training"].map((item) => (
-                  <span
-                    key={item}
-                    className="inline-flex w-fit items-center gap-1.5 rounded-md border border-fg/15 bg-bg-elevated px-2.5 py-1 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-muted"
-                  >
-                    <span className="h-1 w-1 rounded-full bg-brand-2" /> {item}
+                <div className="mt-auto flex items-center gap-1.5 border-t border-paper/10 pt-3 font-mono text-[8px] uppercase tracking-[0.12em] text-paper/25">
+                  <span className="h-1 w-1 rounded-full bg-brand-2" />
+                  Creates, completes, reschedules, navigates
+                </div>
+              </SpotlightCard>
+            </Reveal>
+
+            <Reveal i={2}>
+              <SpotlightCard
+                theme="dark"
+                spotlightColor="#E5B454"
+                intensity={0.12}
+                spotlightSize={240}
+                softness={0.75}
+                borderGlow={0.45}
+                proximity={100}
+                style={SPOTLIGHT_STYLE}
+                className="flex h-full flex-col p-6 sm:p-7"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-2 font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-brand-3">
+                    <CalendarClock className="h-3.5 w-3.5" />
+                    Module 03 · Scheduler
                   </span>
-                ))}
+                  <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-paper/25">
+                    Rebuilt 09:41
+                  </span>
+                </div>
+                <h3 className="mt-4 font-display text-[26px] leading-tight tracking-tight text-paper">
+                  The day rebuilds itself.
+                </h3>
+                <div className="mt-4 space-y-1.5">
+                  {[
+                    { time: "09:00", label: "Standup", w: "w-[34%]", tone: "bg-medium" },
+                    { time: "09:30", label: "Deep work · DS-3", w: "w-[82%]", tone: "bg-brand" },
+                    { time: "11:00", label: "Algorithms", w: "w-[54%]", tone: "bg-brand-3" },
+                    { time: "13:30", label: "Interview prep", w: "w-[62%]", tone: "bg-brand-2" },
+                  ].map((row) => (
+                    <div key={row.time} className="flex items-center gap-2.5">
+                      <span className="w-9 shrink-0 font-mono text-[9px] tabular-nums text-paper/30">
+                        {row.time}
+                      </span>
+                      <div className="relative h-4 flex-1 overflow-hidden bg-paper/[0.04]">
+                        <span className={cn("absolute inset-y-0 left-0", row.w, row.tone, "opacity-70")} />
+                      </div>
+                      <span className="w-24 shrink-0 truncate text-[10px] text-paper/45">{row.label}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 border-t border-paper/10 pt-3 font-mono text-[8px] uppercase tracking-[0.12em] text-paper/25">
+                  Unfinished work carries forward, automatically
+                </p>
+              </SpotlightCard>
+            </Reveal>
+          </div>
+        </div>
+
+        {/* Secondary modules */}
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          {MODULES.map((m, i) => (
+            <Reveal key={m.title} i={i + 1} className="h-full">
+              <SpotlightCard
+                theme="dark"
+                spotlightColor={i === 0 ? "#C6F26B" : i === 1 ? "#E5B454" : "#FF8A5C"}
+                intensity={0.11}
+                spotlightSize={220}
+                softness={0.8}
+                borderGlow={0.4}
+                proximity={90}
+                style={SPOTLIGHT_STYLE}
+                className="flex h-full flex-col p-5 sm:p-6"
+              >
+                <div className="flex items-start justify-between">
+                  <span className="grid h-9 w-9 place-items-center border border-paper/12 bg-paper/[0.03]">
+                    <m.icon className={cn("h-4 w-4", m.tone)} />
+                  </span>
+                  <span className="font-mono text-[8px] tracking-[0.14em] text-paper/25">
+                    0{i + 4}
+                  </span>
+                </div>
+                <h3 className="mt-5 font-display text-[24px] leading-tight tracking-tight text-paper">
+                  {m.title}
+                </h3>
+                <p className="mt-2 flex-1 text-[13px] leading-relaxed text-paper/50">{m.body}</p>
+                <div className="mt-4 flex items-center justify-between border-t border-paper/10 pt-3">
+                  <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-paper/35">
+                    {m.detail}
+                  </span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-paper/25" />
+                </div>
+              </SpotlightCard>
+            </Reveal>
+          ))}
+        </div>
+
+        {/* Index of the rest */}
+        <Reveal>
+          <div className="mt-12 border-t border-paper/12 pt-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-paper/35">
+                Also in the case
+              </p>
+              <p className="font-mono text-[8px] uppercase tracking-[0.14em] text-paper/20">
+                06 auxiliary instruments
+              </p>
+            </div>
+            <div className="mt-4 grid gap-px border border-paper/10 bg-paper/10 sm:grid-cols-2 lg:grid-cols-3">
+              {ALSO.map((item) => (
+                <div
+                  key={item.label}
+                  className="group flex items-center gap-3 bg-ink px-4 py-3 transition-colors hover:bg-paper/[0.035]"
+                >
+                  <item.icon className="h-3.5 w-3.5 shrink-0 text-brand/70" />
+                  <span className="text-[13px] font-medium text-paper/75">{item.label}</span>
+                  <span className="ml-auto hidden font-mono text-[8px] uppercase tracking-[0.1em] text-paper/25 sm:block">
+                    {item.note}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Reveal>
+
+        {/* Privacy strip */}
+        <Reveal>
+          <div className="mt-10 flex flex-col justify-between gap-5 border border-paper/12 bg-paper/[0.035] px-5 py-5 sm:flex-row sm:items-center sm:px-6">
+            <div className="flex items-start gap-3.5">
+              <span className="grid h-9 w-9 shrink-0 place-items-center border border-paper/15 bg-ink text-brand">
+                <LockKeyhole className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="font-display text-[20px] leading-tight tracking-tight text-paper">
+                  Private by default. <em className="text-brand-bright">Yours by design.</em>
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-paper/45">
+                  Your tasks and calendar are used to build your plan — never to train shared models.
+                </p>
               </div>
             </div>
-          </Reveal>
-        </div>
+            <div className="flex flex-wrap gap-2">
+              {["Row-scoped storage", "Session-secured auth", "No model training"].map((item) => (
+                <span
+                  key={item}
+                  className="inline-flex items-center gap-1.5 border border-paper/12 px-2.5 py-1 font-mono text-[8px] uppercase tracking-[0.1em] text-paper/45"
+                >
+                  <Check className="h-2.5 w-2.5 text-brand-2" />
+                  {item}
+                </span>
+              ))}
+            </div>
+          </div>
+        </Reveal>
       </div>
     </section>
-  );
-}
-
-function FeatureCard({
-  icon: Icon,
-  title,
-  body,
-  tone,
-  n,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  title: string;
-  body: string;
-  tone: string;
-  n: number;
-}) {
-  return (
-    <SpotlightCard
-      theme="light"
-      spotlightColor="#C43A14"
-      intensity={0.16}
-      spotlightSize={280}
-      softness={0.75}
-      borderGlow={0.6}
-      proximity={90}
-      grain={0.16}
-      style={SPOTLIGHT_STYLE}
-      className="group flex h-full flex-col p-6 transition-transform duration-300 motion-safe:hover:-translate-y-1"
-    >
-      <div className="flex items-start justify-between gap-3">
-        <span className="grid h-11 w-11 place-items-center rounded-xl border border-border bg-bg-elevated transition-colors group-hover:border-brand/30 group-hover:bg-brand/[0.08]">
-          <Icon className={cn("h-5 w-5", tone)} />
-        </span>
-        <span className="font-mono text-[10px] tracking-[0.14em] text-subtle/75">
-          {String(n).padStart(2, "0")}
-        </span>
-      </div>
-      <h3 className="mt-5 font-display text-[24px] leading-tight tracking-tight text-fg">{title}</h3>
-      <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{body}</p>
-      <div className="mt-5 flex items-center justify-between border-t border-border/70 pt-3.5">
-        <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-subtle">Included</span>
-        <ArrowUpRight className="h-3.5 w-3.5 text-subtle transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-brand" />
-      </div>
-    </SpotlightCard>
   );
 }

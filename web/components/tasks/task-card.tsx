@@ -49,7 +49,7 @@ export function TaskCard({
           className={cn(
             "mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border transition-all",
             done
-              ? "border-success bg-success text-white"
+              ? "border-success bg-success text-ink"
               : "border-border-strong text-transparent hover:border-success hover:text-success"
           )}
           aria-label={done ? "Mark task incomplete" : `Complete ${task.title}`}
@@ -76,6 +76,7 @@ export function TaskCard({
           className="min-w-0 flex-1 text-left"
         >
           <span
+            title={task.title}
             className={cn(
               "line-clamp-2 text-sm font-medium leading-snug text-fg",
               done && "line-through"
@@ -130,7 +131,7 @@ export function TaskCard({
       </div>
 
       <div className="px-3.5 pb-2">
-        <Progress value={task.progress} />
+        <Progress value={task.progress} label={`${task.title}: ${Math.round(task.progress * 100)}% complete`} />
       </div>
 
       <AnimatePresence initial={false}>
@@ -188,7 +189,7 @@ export function TaskCard({
                           className={cn(
                             "grid h-4.5 w-4.5 shrink-0 place-items-center rounded border",
                             s.done
-                              ? "border-brand bg-brand text-white"
+                              ? "border-brand bg-brand text-ink"
                               : "border-border-strong text-transparent"
                           )}
                         >
@@ -256,7 +257,7 @@ export function TaskCard({
                     <button
                       type="button"
                       onClick={() => deleteTask(task.id)}
-                      className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-critical py-2 text-xs font-medium text-white transition hover:brightness-110"
+                      className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-critical py-2 text-xs font-medium text-ink transition hover:brightness-110"
                     >
                       <Trash2 className="h-3.5 w-3.5" /> Confirm delete
                     </button>

@@ -1,12 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Manrope, JetBrains_Mono } from "next/font/google";
-import { ClerkProvider } from "@clerk/nextjs";
-import { clerkAppearance } from "@/lib/clerk-appearance";
-import { MotionProvider } from "@/components/providers/motion-provider";
+import { Instrument_Sans, Instrument_Serif, JetBrains_Mono } from "next/font/google";
+import { AppProviders } from "@/components/providers/app-providers";
 import "./globals.css";
 
-const manrope = Manrope({
-  variable: "--font-manrope",
+const instrumentSans = Instrument_Sans({
+  variable: "--font-instrument-sans",
   subsets: ["latin"],
   display: "swap",
 });
@@ -28,7 +26,7 @@ const jetbrains = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Pulse — AI Chief of Staff",
   description:
-    "Pulse proactively plans your day, prioritizes your work, and predicts missed deadlines before they happen. Not another to-do list.",
+    "Pulse plans your day, prioritizes your work, and predicts missed deadlines before they happen. Not another to-do list.",
   metadataBase: new URL("https://pulse.app"),
   openGraph: {
     title: "Pulse — AI Chief of Staff",
@@ -39,8 +37,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F2EDE2",
-  colorScheme: "light",
+  themeColor: "#08090A",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({
@@ -48,20 +46,16 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const isClerk = !!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
-  const content = (
+  return (
     <html
       lang="en"
-      className={`${manrope.variable} ${instrument.variable} ${jetbrains.variable} h-full antialiased`}
+      data-scroll-behavior="smooth"
+      className={`${instrumentSans.variable} ${instrument.variable} ${jetbrains.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full" suppressHydrationWarning>
-        <MotionProvider>{children}</MotionProvider>
+        <AppProviders clerk={isClerk}>{children}</AppProviders>
       </body>
     </html>
   );
-
-  if (isClerk) {
-    return <ClerkProvider appearance={clerkAppearance}>{content}</ClerkProvider>;
-  }
-  return content;
 }

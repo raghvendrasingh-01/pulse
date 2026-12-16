@@ -238,7 +238,7 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
     <>
       <div className="mb-5 flex items-center gap-2">
         <span className="grid h-9 w-9 place-items-center rounded-xl bg-brand">
-          <Sparkles className="h-4.5 w-4.5 text-white" />
+          <Sparkles className="h-4.5 w-4.5 text-ink" />
         </span>
         <div>
           <h2 className="font-display text-lg font-semibold text-fg">Edit task</h2>
@@ -523,7 +523,7 @@ function TaskEditForm({ task, onClose }: { task: Task; onClose: () => void }) {
                           <span
                             className={cn(
                               "grid h-4 w-4 shrink-0 place-items-center rounded border",
-                              on ? "border-brand bg-brand text-white" : "border-border-strong text-transparent"
+                              on ? "border-brand bg-brand text-ink" : "border-border-strong text-transparent"
                             )}
                           >
                             <Check className="h-3 w-3" />

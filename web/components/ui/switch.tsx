@@ -31,7 +31,7 @@ export function Switch({
       <span
         aria-hidden="true"
         className={cn(
-          "absolute left-0 top-0.5 h-4.5 w-4.5 rounded-full bg-surface shadow-[0_1px_2px_rgba(25,21,16,0.28)] transition-transform duration-200",
+          "absolute left-0 top-0.5 h-4.5 w-4.5 rounded-full bg-surface shadow-[0_1px_2px_rgba(0,0,0,0.45)] transition-transform duration-200",
           checked ? "translate-x-[1.375rem]" : "translate-x-0.5"
         )}
       />

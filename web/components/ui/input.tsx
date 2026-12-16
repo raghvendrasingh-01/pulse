@@ -4,10 +4,10 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const base =
-  "w-full rounded-xl border border-border bg-bg-elevated px-3 py-2 text-sm text-fg shadow-[inset_0_1px_2px_rgb(25_21_16_/_0.04)] placeholder:text-subtle transition-colors focus:border-fg focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50";
+  "w-full rounded-xl border border-border bg-bg-elevated px-3 py-2 text-sm text-fg shadow-[inset_0_1px_2px_rgb(0_0_0_/_0.35)] placeholder:text-subtle transition-colors focus:border-brand/70 focus:outline-none focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50";
 
 const selectChevron =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23736A5C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")";
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238B867C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")";
 
 interface FieldContextValue {
   id: string;

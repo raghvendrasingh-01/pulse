@@ -81,8 +81,11 @@ export function CalendarView() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold text-fg">Calendar</h2>
-          <p className="text-xs text-subtle">Your meetings, plus the focus blocks Pulse scheduled for you.</p>
+          <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-brand">Time map</p>
+          <h2 className="mt-1.5 font-display text-[clamp(1.9rem,2.6vw,2.5rem)] leading-none tracking-[-0.03em] text-fg">
+            The week, at a glance.
+          </h2>
+          <p className="mt-2 text-xs text-subtle">Your meetings, plus the focus blocks Pulse scheduled for you.</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <div className="flex items-center gap-1">
@@ -112,23 +115,24 @@ export function CalendarView() {
         </div>
       </div>
 
-      <div className="glass card-sheen overflow-hidden rounded-3xl">
+      <div className="glass card-sheen overflow-hidden rounded-2xl">
+        <div className="overflow-x-auto">
+          <div style={{ minWidth: 880 }}>
         {/* Day headers */}
-        <div className="grid grid-cols-[3rem_repeat(7,1fr)] border-b border-border">
+        <div className="grid grid-cols-[3rem_repeat(7,1fr)] border-b border-paper/10">
           <div />
           {week.map((d) => (
-            <div key={d.date.toISOString()} className={cn("border-l border-border px-2 py-2 text-center", d.isToday && "bg-brand/8")}>
-              <div className="text-[10px] uppercase tracking-wide text-subtle">
+            <div key={d.date.toISOString()} className={cn("border-l border-paper/10 px-2 py-2 text-center", d.isToday && "bg-brand/[0.08]")}>
+              <div className="font-mono text-[8px] uppercase tracking-[0.16em] text-subtle">
                 {d.date.toLocaleDateString("en-US", { weekday: "short" })}
               </div>
-              <div className={cn("font-mono text-sm font-semibold tabular-nums", d.isToday ? "text-brand" : "text-fg")}>{d.date.getDate()}</div>
+              <div className={cn("mt-0.5 font-mono text-[13px] font-semibold tabular-nums", d.isToday ? "text-brand" : "text-fg")}>{d.date.getDate()}</div>
             </div>
           ))}
         </div>
 
         {/* Grid body */}
-        <div className="overflow-x-auto">
-          <div className="grid grid-cols-[3rem_repeat(7,1fr)]" style={{ minWidth: 720 }}>
+          <div className="grid grid-cols-[3rem_repeat(7,1fr)]">
             {/* hour gutter */}
             <div className="relative" style={{ height: gridHeight }}>
               {hours.map((h) => (
@@ -140,9 +144,9 @@ export function CalendarView() {
 
             {/* day columns */}
             {week.map((d) => (
-              <div key={d.date.toISOString()} className={cn("relative border-l border-border", d.isToday && "bg-brand/[0.04]")} style={{ height: gridHeight }}>
+              <div key={d.date.toISOString()} className={cn("relative border-l border-paper/10", d.isToday && "bg-brand/[0.04]")} style={{ height: gridHeight }}>
                 {hours.map((h) => (
-                  <div key={h} className="absolute inset-x-0 border-t border-border/50" style={{ top: (h - gridStart) * HOUR_PX }} />
+                  <div key={h} className="absolute inset-x-0 border-t border-paper/[0.06]" style={{ top: (h - gridStart) * HOUR_PX }} />
                 ))}
 
                 {d.blocks.filter((b) => b.kind !== "buffer").map((b) => {
@@ -150,12 +154,12 @@ export function CalendarView() {
                   const height = Math.max(18, Math.min(gridHeight - top, pos(b.end) - top));
                   const content = (
                     <>
-                      <div className="truncate text-[10px] font-medium leading-tight">{b.title}</div>
+                      <div className="truncate text-[10px] font-medium leading-tight" title={b.title}>{b.title}</div>
                       {height > 30 && <div className="truncate font-mono text-[9px] tabular-nums text-subtle">{formatTime(b.start)}</div>}
                     </>
                   );
                   const blockClass = cn(
-                    "absolute inset-x-1 overflow-hidden rounded-lg border px-1.5 py-1 text-left",
+                    "absolute inset-x-1 overflow-hidden rounded border px-1.5 py-1 text-left",
                     BLOCK_STYLE[b.kind],
                     b.rescue && "border-critical/50 bg-critical/15"
                   );
@@ -168,7 +172,6 @@ export function CalendarView() {
                           const task = tasksDerived.find((t) => t.id === b.taskId);
                           if (task) setEditingTask(task);
                         }}
-                        aria-label={`Edit task ${b.title}`}
                         className={cn(blockClass, "cursor-pointer transition-opacity hover:opacity-80")}
                         style={{ top: top + 1, height: height - 2 }}
                       >
@@ -192,21 +195,24 @@ export function CalendarView() {
                       const derived = tasksDerived.find((td) => td.id === t.id);
                       if (derived) setEditingTask(derived);
                     }}
-                    aria-label={`Edit task ${t.title}, due ${formatTime(t.deadline)}`}
                     className="absolute inset-x-0 z-10 flex w-full cursor-pointer items-center gap-1 text-left transition-opacity hover:opacity-80"
                     style={{ top: Math.min(gridHeight - 14, pos(t.deadline)) }}
                   >
                     <span className="h-px flex-1 bg-critical/60" />
-                    <span className="max-w-full truncate rounded bg-critical/20 px-1 text-[8px] font-medium text-critical">⚑ {t.title.slice(0, 10)}</span>
+                    <span className="min-h-6 max-w-[92px] truncate bg-critical/20 px-1 py-1 text-[8px] font-medium leading-none text-critical">⚑ {t.title.slice(0, 10)}</span>
                   </button>
                 ))}
               </div>
             ))}
           </div>
+          </div>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-4 text-[11px] text-subtle">
+        <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-subtle sm:hidden">
+          Swipe the timetable →
+        </span>
         <Legend color="bg-medium" label="Meeting / event" />
         <Legend color="bg-brand" label="Focus block (AI)" />
         <Legend color="bg-critical" label="Deadline / rescue" />

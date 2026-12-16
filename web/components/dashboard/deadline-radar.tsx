@@ -181,7 +181,7 @@ export function DeadlineRadar() {
                     <span
                       className={cn(
                         "grid h-4 w-4 shrink-0 place-items-center rounded border",
-                        sub.done ? "border-brand bg-brand text-white" : "border-border-strong text-transparent"
+                        sub.done ? "border-brand bg-brand text-ink" : "border-border-strong text-transparent"
                       )}
                     >
                       <Check className="h-2.5 w-2.5" />
@@ -208,7 +208,7 @@ export function DeadlineRadar() {
           <div className="mt-4 flex flex-wrap justify-center gap-2 sm:justify-start">
             <Button
               size="sm"
-              variant={r.risk < 45 ? "secondary" : "primary"}
+              variant="secondary"
               disabled={isPlanning}
               onClick={() => void handleRescue()}
             >

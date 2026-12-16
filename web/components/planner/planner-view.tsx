@@ -42,7 +42,10 @@ export function PlannerView() {
   const { applyMutations } = useJarvis();
   const getToken = useAuthToken();
   const [mode, setMode] = React.useState<"day" | "week">("day");
-  const [dayOffset, setDayOffset] = React.useState(0);
+  const [dayOffset, setDayOffset] = React.useState(() => {
+    const hour = now.getHours();
+    return hour >= settings.dayEndHour || hour < settings.dayStartHour ? 1 : 0;
+  });
   const [nonce, setNonce] = React.useState(0);
   const [prompt, setPrompt] = React.useState("");
   const [thinking, setThinking] = React.useState(false);
@@ -148,9 +151,12 @@ export function PlannerView() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold text-fg">AI Planner</h2>
-          <p className="text-xs text-subtle">
-            Drag focus blocks to swap time slots, or pin blocks to lock them in place.
+          <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-brand">Schedule</p>
+          <h2 className="mt-1.5 font-display text-[clamp(1.9rem,2.6vw,2.5rem)] leading-none tracking-[-0.03em] text-fg">
+            Build the week.
+          </h2>
+          <p className="mt-2 text-xs text-subtle">
+            Drag focus blocks to swap slots, or pin a block to lock it in place.
           </p>
         </div>
         <div className="ml-auto flex items-center gap-2">
@@ -181,7 +187,7 @@ export function PlannerView() {
           e.preventDefault();
           void runPrompt(prompt);
         }}
-        className="glass flex items-center gap-2 rounded-2xl p-2"
+        className="glass flex items-center gap-2 rounded-xl p-2"
       >
         <Sparkles className="ml-2 h-4 w-4 text-brand" />
         <input
@@ -189,13 +195,13 @@ export function PlannerView() {
           aria-label="Ask Pulse to replan or answer a planning question"
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="Tell Pulse what changed — “I have a 3pm review”, “plan my week”, “what’s most urgent?”"
-          className="flex-1 bg-transparent py-2 text-sm text-fg placeholder:text-subtle focus:outline-none"
+          className="min-w-0 flex-1 rounded-sm bg-transparent py-2 text-sm text-fg placeholder:text-subtle focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         />
         <button
           type="submit"
           disabled={!prompt.trim() || thinking}
           aria-label="Send request"
-          className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-white transition hover:bg-brand/90 disabled:opacity-40"
+          className="grid h-9 w-9 place-items-center rounded-xl bg-brand text-ink transition hover:bg-brand/90 disabled:opacity-40"
         >
           {thinking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
         </button>
@@ -218,7 +224,7 @@ export function PlannerView() {
 
       {mode === "day" ? (
         <div className="grid gap-4 lg:grid-cols-[1fr_16rem]">
-          <div className="glass card-sheen rounded-2xl p-5">
+          <div className="glass card-sheen min-w-0 rounded-2xl p-5">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-1">
                 <button
@@ -280,12 +286,12 @@ export function PlannerView() {
 
 function WeekView({ days }: { days: { date: Date; blocks: ScheduleBlock[] }[] }) {
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
       {days.map(({ date, blocks }, i) => {
         const focus = blocks.filter((b) => b.kind === "focus");
         const evs = blocks.filter((b) => b.kind === "event");
         return (
-          <div key={date.toISOString()} className="glass card-sheen rounded-2xl p-4">
+          <div key={date.toISOString()} className="glass card-sheen min-w-0 rounded-2xl p-4">
             <div className="mb-3 flex items-baseline justify-between">
               <span className="text-sm font-semibold text-fg">
                 {i === 0 ? "Today" : date.toLocaleDateString("en-US", { weekday: "short" })}
@@ -309,7 +315,7 @@ function WeekView({ days }: { days: { date: Date; blocks: ScheduleBlock[] }[] })
                     <span className="w-12 shrink-0 font-mono text-[10px] tabular-nums text-subtle">
                       {new Date(b.start).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
                     </span>
-                    <span className="truncate text-muted">{b.title}</span>
+                    <span className="min-w-0 truncate text-muted">{b.title}</span>
                   </div>
                 ))}
               {focus.length + evs.length === 0 && <p className="text-xs text-subtle">Free day</p>}

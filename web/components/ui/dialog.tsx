@@ -43,7 +43,6 @@ export function Dialog({
 
     const panel = panelRef.current;
 
-    // Ensure the dialog always has an accessible name from its visible heading.
     if (panel && !panel.hasAttribute("aria-label") && !panel.hasAttribute("aria-labelledby")) {
       const heading = panel.querySelector<HTMLElement>("h1, h2, h3");
       if (heading) {
@@ -109,7 +108,7 @@ export function Dialog({
       {open && (
         <div className="fixed inset-0 z-[100] overflow-y-auto">
           <motion.div
-            className="fixed inset-0 bg-fg/40 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -123,18 +122,18 @@ export function Dialog({
               aria-modal="true"
               tabIndex={-1}
               className={cn(
-                "glass-strong relative my-auto w-full max-w-lg rounded-2xl p-6 shadow-[0_32px_80px_-28px_rgba(25,21,16,0.5)] focus:outline-none",
+                "glass-strong corner-ticks relative my-auto w-full max-w-lg rounded-2xl p-6 text-fg shadow-[0_40px_100px_-30px_#000] focus:outline-none",
                 className
               )}
-              initial={{ opacity: 0, y: 16, scale: 0.98 }}
+              initial={{ opacity: 0, y: 16, scale: 0.985 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              exit={{ opacity: 0, y: 16, scale: 0.985 }}
               transition={{ type: "spring", stiffness: 320, damping: 30 }}
             >
               <button
                 type="button"
                 onClick={() => onCloseRef.current()}
-                className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-lg text-subtle transition hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
+                className="absolute right-4 top-4 z-10 grid h-8 w-8 place-items-center rounded-lg text-subtle transition hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"
                 aria-label="Close dialog"
               >
                 <X className="h-4 w-4" />

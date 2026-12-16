@@ -61,7 +61,6 @@ export function TodaySchedule() {
                 key={b.id}
                 role={b.taskId ? "button" : undefined}
                 tabIndex={b.taskId ? 0 : undefined}
-                aria-label={b.taskId ? `Edit task ${b.title}` : undefined}
                 onClick={() => {
                   if (b.taskId) {
                     const task = tasksDerived.find((t) => t.id === b.taskId);

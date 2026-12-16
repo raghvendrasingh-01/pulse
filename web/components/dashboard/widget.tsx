@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-/** Titled paper panel used across the dashboard. */
+/** Titled instrument panel used across the dashboard. */
 export function Widget({
   title,
   icon: Icon,
@@ -20,10 +20,19 @@ export function Widget({
   children: React.ReactNode;
 }) {
   return (
-    <section className={cn("glass card-sheen flex flex-col rounded-2xl", className)}>
-      <header className="flex items-center gap-2.5 px-5 pt-5">
+    <section
+      className={cn(
+        "glass card-sheen relative flex flex-col overflow-hidden rounded-2xl",
+        className
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute right-0 top-0 h-7 w-7 border-b border-l border-paper/[0.08]"
+      />
+      <header className="flex items-center gap-2.5 px-4 pb-2 pt-4 sm:px-5 sm:pt-5">
         {Icon && (
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-border bg-bg-elevated">
+          <span className="grid h-7 w-7 shrink-0 place-items-center border border-paper/10 bg-paper/[0.03]">
             <Icon className="h-3.5 w-3.5 text-brand" />
           </span>
         )}
@@ -33,14 +42,14 @@ export function Widget({
           {href && (
             <Link
               href={href}
-              className="font-mono text-[10px] uppercase tracking-[0.1em] text-subtle transition-colors hover:text-brand"
+              className="font-mono text-[8px] uppercase tracking-[0.14em] text-subtle transition-colors hover:text-brand"
             >
-              View all →
+              Open →
             </Link>
           )}
         </div>
       </header>
-      <div className={cn("flex-1 p-5", bodyClassName)}>{children}</div>
+      <div className={cn("flex-1 p-4 pt-2.5 sm:p-5 sm:pt-2.5", bodyClassName)}>{children}</div>
     </section>
   );
 }

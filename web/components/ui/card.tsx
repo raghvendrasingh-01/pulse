@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-/** Editorial paper card with a soft top highlight (`sheen`). */
+/** Instrument panel: graphite case, hairline bezel, subtle top sheen. */
 export function Card({
   className,
   sheen = true,
@@ -22,7 +22,7 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn("font-display text-[17px] font-normal leading-tight tracking-tight text-fg", className)}
+      className={cn("font-display text-[18px] font-normal leading-tight tracking-tight text-fg", className)}
       {...props}
     />
   );

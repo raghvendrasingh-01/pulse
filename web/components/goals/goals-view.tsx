@@ -47,8 +47,11 @@ export function GoalsView() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="font-display text-xl font-semibold text-fg">Goals</h2>
-        <p className="text-xs text-subtle">Tell Pulse a goal — it builds the roadmap and the daily plan.</p>
+        <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-brand">Outcomes</p>
+        <h2 className="mt-1.5 font-display text-[clamp(1.9rem,2.6vw,2.5rem)] leading-none tracking-[-0.03em] text-fg">
+          Reverse-engineer the outcome.
+        </h2>
+        <p className="mt-2 text-xs text-subtle">Tell Pulse a goal — it builds the roadmap and the daily plan.</p>
       </div>
 
       <div className="glass card-sheen rounded-2xl p-5">
@@ -110,15 +113,15 @@ export function GoalsView() {
           const meta = CATEGORY_META[g.category] ?? CATEGORY_META.other;
           const doneCount = g.milestones.filter((m) => m.done).length;
           return (
-            <div key={g.id} className="glass card-sheen rounded-2xl p-5">
+            <div key={g.id} className="glass card-sheen min-w-0 rounded-2xl p-5">
               <div className="flex items-start gap-4">
                 <RadialGauge value={Math.round(g.progress * 100)} size={84} stroke={8} tone="brand" sublabel="done" />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className={cn("grid h-6 w-6 place-items-center rounded-lg", meta.bg)}>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-lg", meta.bg)}>
                       <meta.icon className={cn("h-3.5 w-3.5", meta.text)} />
                     </span>
-                    <h3 className="truncate font-display text-base font-semibold text-fg">{g.title}</h3>
+                    <h3 className="line-clamp-2 min-w-0 font-display text-base font-semibold leading-tight text-fg">{g.title}</h3>
                   </div>
                   <p className="mt-1 font-mono text-xs tabular-nums text-subtle">
                     Target {formatDate(g.targetDate)} · {doneCount}/{g.milestones.length} milestones
@@ -138,7 +141,7 @@ export function GoalsView() {
                     <span
                       className={cn(
                         "grid h-4.5 w-4.5 shrink-0 place-items-center rounded border",
-                        m.done ? "border-brand bg-brand text-white" : "border-border-strong text-transparent"
+                        m.done ? "border-brand bg-brand text-ink" : "border-border-strong text-transparent"
                       )}
                     >
                       <Check className="h-3 w-3" />

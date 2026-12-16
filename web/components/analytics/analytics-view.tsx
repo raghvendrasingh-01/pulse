@@ -100,8 +100,11 @@ export function AnalyticsView() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="font-display text-xl font-semibold text-fg">Analytics</h2>
-        <p className="text-xs text-subtle">How you actually spend your time — and how to execute better.</p>
+        <p className="font-mono text-[9px] font-semibold uppercase tracking-[0.18em] text-brand">Telemetry</p>
+        <h2 className="mt-1.5 font-display text-[clamp(1.9rem,2.6vw,2.5rem)] leading-none tracking-[-0.03em] text-fg">
+          The weekly autopsy.
+        </h2>
+        <p className="mt-2 text-xs text-subtle">How you actually spend your time — and how to execute better.</p>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
