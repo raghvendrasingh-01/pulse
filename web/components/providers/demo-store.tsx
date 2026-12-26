@@ -25,6 +25,14 @@ import type {
 
 export type { AppSettings };
 
+export interface SyncResult {
+  ok: boolean;
+  needsReauth?: boolean;
+  error?: string;
+}
+
+const GTASK_PREFIX = "gtask-";
+
 interface StoreValue extends Seed {
   now: Date;
   tasksDerived: TaskWithIntel[];
@@ -65,8 +73,8 @@ interface StoreValue extends Seed {
   regenerate: () => void;
   resetData: () => void;
   loadDemoWorkspace: () => void;
-  syncCalendar: () => Promise<boolean>;
-  syncGoogleTasks: () => Promise<boolean>;
+  syncCalendar: () => Promise<SyncResult>;
+  syncGoogleTasks: () => Promise<SyncResult>;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -152,6 +160,10 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   const [isPlanning, setIsPlanning] = React.useState(false);
   const [breakingDownId, setBreakingDownId] = React.useState<string | null>(null);
   const [lastPlannedAt, setLastPlannedAt] = React.useState(0);
+  const seedRef = React.useRef<Seed>(seed);
+  React.useEffect(() => {
+    seedRef.current = seed;
+  }, [seed]);
 
   const prevPrefixRef = React.useRef(storagePrefix);
   React.useEffect(() => {
@@ -249,13 +261,37 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
     setScheduleNonce((n) => n + 1);
   }, []);
 
-  const syncCalendar = React.useCallback(async (): Promise<boolean> => {
+  const parseSyncError = React.useCallback(async (res: Response, fallback: string): Promise<SyncResult> => {
+    const errObj = (await res.json().catch(() => null)) as
+      | { error?: unknown; needsReauth?: unknown }
+      | null;
+    const error = typeof errObj?.error === "string" && errObj.error ? errObj.error : fallback;
+    const needsReauth =
+      typeof errObj?.needsReauth === "boolean"
+        ? errObj.needsReauth
+        : res.status === 403;
+    return { ok: false, needsReauth, error };
+  }, []);
+
+  const syncCalendar = React.useCallback(async (): Promise<SyncResult> => {
+    if (!isSignedIn) {
+      return {
+        ok: false,
+        needsReauth: false,
+        error: "Sign in to sync with Google Calendar.",
+      };
+    }
     try {
-      const res = await fetch("/api/calendar");
+      const res = await fetch("/api/calendar", { cache: "no-store" });
       if (!res.ok) {
-        if (res.status === 401 || res.status === 403) return false;
-        const errObj = await res.json().catch(() => null);
-        throw new Error(errObj?.error ? String(errObj.error) : "Network error");
+        const failure = await parseSyncError(res, "Calendar sync failed.");
+        addActivity({
+          id: `act-cal-err-${Date.now()}`,
+          kind: "missed",
+          text: failure.error || "Calendar sync failed",
+          at: new Date().toISOString(),
+        });
+        return failure;
       }
       const data = (await res.json()) as { events?: Seed["events"] };
       if (data.events) {
@@ -267,33 +303,58 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
           at: new Date().toISOString(),
         });
       }
-      return true;
-    } catch {
+      return { ok: true };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Calendar sync failed.";
       addActivity({
         id: `act-cal-err-${Date.now()}`,
         kind: "missed",
         text: "Calendar sync failed",
         at: new Date().toISOString(),
       });
-      return false;
+      return { ok: false, error: message };
     }
-  }, [addActivity]);
+  }, [isSignedIn, parseSyncError, addActivity]);
 
-  const syncGoogleTasks = React.useCallback(async (): Promise<boolean> => {
+  const syncGoogleTasks = React.useCallback(async (): Promise<SyncResult> => {
+    if (!isSignedIn) {
+      return {
+        ok: false,
+        needsReauth: false,
+        error: "Sign in to sync with Google Tasks.",
+      };
+    }
     try {
-      const res = await fetch("/api/tasks");
+      const res = await fetch("/api/tasks", { cache: "no-store" });
       if (!res.ok) {
-        if (res.status === 401 || res.status === 403) return false;
-        const errObj = await res.json().catch(() => null);
-        throw new Error(errObj?.error ? String(errObj.error) : "Network error");
+        const failure = await parseSyncError(res, "Google Tasks sync failed.");
+        addActivity({
+          id: `act-gtasks-err-${Date.now()}`,
+          kind: "missed",
+          text: failure.error || "Google Tasks sync failed",
+          at: new Date().toISOString(),
+        });
+        return failure;
       }
       const data = (await res.json()) as { tasks?: Task[] };
       if (data.tasks) {
         setSeed((s) => {
           const googleTasksMap = new Map<string, Task>(data.tasks!.map((t) => [t.id, t]));
           const updatedPulseTasks = s.tasks
-            .filter((t) => !t.id.startsWith("gtask-") || googleTasksMap.has(t.id))
-            .map((t) => (t.id.startsWith("gtask-") ? { ...t, ...googleTasksMap.get(t.id) } : t));
+            .filter((t) => !t.id.startsWith(GTASK_PREFIX) || googleTasksMap.has(t.id))
+            .map((t) => {
+              if (!t.id.startsWith(GTASK_PREFIX)) return t;
+              const remote = googleTasksMap.get(t.id);
+              if (!remote) return t;
+              return {
+                ...t,
+                title: remote.title,
+                description: remote.description,
+                deadline: remote.deadline,
+                status: remote.status,
+                progress: remote.progress,
+              };
+            });
           const existingIds = new Set(s.tasks.map((t) => t.id));
           const brandNewTasks = data.tasks!.filter((t) => !existingIds.has(t.id));
           return { ...s, tasks: [...updatedPulseTasks, ...brandNewTasks] };
@@ -305,17 +366,120 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
           at: new Date().toISOString(),
         });
       }
-      return true;
-    } catch {
+      return { ok: true };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Google Tasks sync failed.";
       addActivity({
         id: `act-gtasks-err-${Date.now()}`,
         kind: "missed",
         text: "Tasks sync failed",
         at: new Date().toISOString(),
       });
-      return false;
+      return { ok: false, error: message };
     }
-  }, [addActivity]);
+  }, [isSignedIn, parseSyncError, addActivity]);
+
+  const mutateGoogleCalendar = React.useCallback(
+    async (
+      method: "POST" | "PATCH" | "DELETE",
+      payload: { id?: string; title?: string; start?: string; end?: string; location?: string },
+      onSuccess?: (event?: CalendarEvent) => void,
+      onError?: () => void
+    ) => {
+      if (!isSignedIn || !settings.calConnected) return;
+      try {
+        const url =
+          method === "DELETE" && payload.id
+            ? `/api/calendar?id=${encodeURIComponent(payload.id)}`
+            : "/api/calendar";
+        const res = await fetch(url, {
+          method,
+          headers: method === "DELETE" ? undefined : { "Content-Type": "application/json" },
+          body: method === "DELETE" ? undefined : JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const failure = await parseSyncError(res, "Google Calendar update failed.");
+          onError?.();
+          addActivity({
+            id: `act-cal-mut-err-${Date.now()}`,
+            kind: "missed",
+            text: failure.error || "Google Calendar update failed",
+            at: new Date().toISOString(),
+          });
+          return;
+        }
+        if (method === "DELETE") {
+          onSuccess?.();
+        } else {
+          const data = (await res.json()) as { event?: CalendarEvent };
+          onSuccess?.(data.event);
+        }
+      } catch {
+        onError?.();
+        addActivity({
+          id: `act-cal-mut-err-${Date.now()}`,
+          kind: "missed",
+          text: "Google Calendar update failed",
+          at: new Date().toISOString(),
+        });
+      }
+    },
+    [isSignedIn, settings.calConnected, parseSyncError, addActivity]
+  );
+
+  const mutateGoogleTask = React.useCallback(
+    async (
+      method: "POST" | "PATCH" | "DELETE",
+      payload: {
+        id?: string;
+        title?: string;
+        description?: string;
+        deadline?: string;
+        status?: Task["status"];
+      },
+      onSuccess?: (task?: Task) => void,
+      onError?: () => void
+    ) => {
+      if (!isSignedIn || !settings.tasksConnected) return;
+      try {
+        const url =
+          method === "DELETE" && payload.id
+            ? `/api/tasks?id=${encodeURIComponent(payload.id)}`
+            : "/api/tasks";
+        const res = await fetch(url, {
+          method,
+          headers: method === "DELETE" ? undefined : { "Content-Type": "application/json" },
+          body: method === "DELETE" ? undefined : JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const failure = await parseSyncError(res, "Google Tasks update failed.");
+          onError?.();
+          addActivity({
+            id: `act-gtask-mut-err-${Date.now()}`,
+            kind: "missed",
+            text: failure.error || "Google Tasks update failed",
+            at: new Date().toISOString(),
+          });
+          return;
+        }
+        if (method === "DELETE") {
+          onSuccess?.();
+        } else {
+          const data = (await res.json()) as { task?: Task };
+          onSuccess?.(data.task);
+        }
+      } catch {
+        onError?.();
+        addActivity({
+          id: `act-gtask-mut-err-${Date.now()}`,
+          kind: "missed",
+          text: "Google Tasks update failed",
+          at: new Date().toISOString(),
+        });
+      }
+    },
+    [isSignedIn, settings.tasksConnected, parseSyncError, addActivity]
+  );
 
   const persistTaskRemote = React.useCallback(
     async (method: "POST" | "PATCH" | "DELETE", path: string, body?: Record<string, unknown>) => {
@@ -358,12 +522,46 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         importance: t.importance ?? null,
         preferred_window: t.preferredWindow ?? null,
       });
+      if (isSignedIn && settings.tasksConnected && !t.id.startsWith(GTASK_PREFIX)) {
+        void mutateGoogleTask(
+          "POST",
+          {
+            title: t.title,
+            description: t.description,
+            deadline: t.deadline,
+          },
+          (created) => {
+            if (!created) return;
+            setSeed((s) => {
+              const alreadyExists = s.tasks.some((item) => item.id === created.id);
+              if (alreadyExists) {
+                return { ...s, tasks: s.tasks.filter((item) => item.id !== t.id) };
+              }
+              return {
+                ...s,
+                tasks: s.tasks.map((item) =>
+                  item.id === t.id
+                    ? {
+                        ...item,
+                        id: created.id,
+                        title: created.title,
+                        description: created.description ?? item.description,
+                        deadline: created.deadline || item.deadline,
+                      }
+                    : item
+                ),
+              };
+            });
+          }
+        );
+      }
     },
-    [addActivity, persistTaskRemote]
+    [addActivity, persistTaskRemote, isSignedIn, settings.tasksConnected, mutateGoogleTask]
   );
 
   const updateTask = React.useCallback(
     (id: string, patch: Partial<Task>) => {
+      const previous = seedRef.current.tasks.find((t) => t.id === id);
       setSeed((s) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
       const remotePatch: Record<string, unknown> = {};
       if (patch.title !== undefined) remotePatch.title = patch.title;
@@ -377,8 +575,36 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       if (Object.keys(remotePatch).length > 0 && /^[0-9a-f-]{36}$/i.test(id)) {
         void persistTaskRemote("PATCH", `/tasks/${id}`, remotePatch);
       }
+      if (
+        isSignedIn &&
+        settings.tasksConnected &&
+        id.startsWith(GTASK_PREFIX) &&
+        (patch.title !== undefined ||
+          patch.description !== undefined ||
+          patch.deadline !== undefined ||
+          patch.status !== undefined)
+      ) {
+        void mutateGoogleTask(
+          "PATCH",
+          {
+            id,
+            title: patch.title,
+            description: patch.description,
+            deadline: patch.deadline,
+            status: patch.status,
+          },
+          undefined,
+          () => {
+            if (!previous) return;
+            setSeed((s) => ({
+              ...s,
+              tasks: s.tasks.map((t) => (t.id === id ? previous : t)),
+            }));
+          }
+        );
+      }
     },
-    [persistTaskRemote]
+    [persistTaskRemote, isSignedIn, settings.tasksConnected, mutateGoogleTask]
   );
 
   const toggleSubtask = React.useCallback((taskId: string, subId: string) => {
@@ -506,6 +732,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
 
   const completeTask = React.useCallback(
     (id: string) => {
+      const previous = seedRef.current.tasks.find((t) => t.id === id);
       setSeed((s) => {
         const task = s.tasks.find((t) => t.id === id);
         return {
@@ -527,12 +754,22 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       if (/^[0-9a-f-]{36}$/i.test(id)) {
         void persistTaskRemote("PATCH", `/tasks/${id}`, { status: "done", progress: 1 });
       }
+      if (isSignedIn && settings.tasksConnected && id.startsWith(GTASK_PREFIX)) {
+        void mutateGoogleTask("PATCH", { id, status: "done" }, undefined, () => {
+          if (!previous) return;
+          setSeed((s) => ({
+            ...s,
+            tasks: s.tasks.map((t) => (t.id === id ? previous : t)),
+          }));
+        });
+      }
     },
-    [persistTaskRemote]
+    [persistTaskRemote, isSignedIn, settings.tasksConnected, mutateGoogleTask]
   );
 
   const deleteTask = React.useCallback(
     (id: string) => {
+      const previous = seedRef.current.tasks.find((t) => t.id === id);
       setSeed((s) => ({
         ...s,
         tasks: s.tasks.filter((t) => t.id !== id),
@@ -540,8 +777,16 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       if (/^[0-9a-f-]{36}$/i.test(id)) {
         void persistTaskRemote("DELETE", `/tasks/${id}`);
       }
+      if (isSignedIn && settings.tasksConnected && id.startsWith(GTASK_PREFIX)) {
+        void mutateGoogleTask("DELETE", { id }, undefined, () => {
+          if (!previous) return;
+          setSeed((s) =>
+            s.tasks.some((t) => t.id === id) ? s : { ...s, tasks: [previous, ...s.tasks] }
+          );
+        });
+      }
     },
-    [persistTaskRemote]
+    [persistTaskRemote, isSignedIn, settings.tasksConnected, mutateGoogleTask]
   );
 
   const toggleHabit = React.useCallback((id: string, day: string) => {
@@ -696,39 +941,113 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
         text: `Added "${e.title}" to calendar`,
         at: new Date().toISOString(),
       });
+      if (isSignedIn && settings.calConnected) {
+        void mutateGoogleCalendar(
+          "POST",
+          {
+            title: e.title,
+            start: e.start,
+            end: e.end,
+            location: e.location,
+          },
+          (created) => {
+            if (!created) return;
+            setSeed((s) => {
+              const alreadyExists = s.events.some((item) => item.id === created.id);
+              if (alreadyExists) {
+                return { ...s, events: s.events.filter((item) => item.id !== e.id) };
+              }
+              return {
+                ...s,
+                events: s.events.map((item) =>
+                  item.id === e.id ? { ...item, ...created, kind: item.kind } : item
+                ),
+              };
+            });
+          },
+          () => {
+            setSeed((s) => ({ ...s, events: s.events.filter((item) => item.id !== e.id) }));
+          }
+        );
+      }
     },
-    [addActivity]
+    [addActivity, isSignedIn, settings.calConnected, mutateGoogleCalendar]
   );
 
-  const updateEvent = React.useCallback((id: string, patch: Partial<CalendarEvent>) => {
-    setSeed((s) => ({
-      ...s,
-      events: s.events.map((e) => (e.id === id ? { ...e, ...patch } : e)),
-    }));
-    setScheduleNonce((n) => n + 1);
-  }, []);
-
-  const deleteEvent = React.useCallback((id: string) => {
-    setSeed((s) => {
-      const event = s.events.find((e) => e.id === id);
-      return {
+  const updateEvent = React.useCallback(
+    (id: string, patch: Partial<CalendarEvent>) => {
+      const previous = seedRef.current.events.find((e) => e.id === id);
+      setSeed((s) => ({
         ...s,
-        events: s.events.filter((e) => e.id !== id),
-        activity: event
-          ? [
-              {
-                id: `act-event-del-${id}-${Date.now()}`,
-                kind: "rescheduled" as const,
-                text: `Removed "${event.title}" from calendar`,
-                at: new Date().toISOString(),
-              },
-              ...s.activity,
-            ].slice(0, 30)
-          : s.activity,
-      };
-    });
-    setScheduleNonce((n) => n + 1);
-  }, []);
+        events: s.events.map((e) => (e.id === id ? { ...e, ...patch } : e)),
+      }));
+      setScheduleNonce((n) => n + 1);
+      if (
+        isSignedIn &&
+        settings.calConnected &&
+        (patch.title !== undefined ||
+          patch.start !== undefined ||
+          patch.end !== undefined ||
+          patch.location !== undefined)
+      ) {
+        void mutateGoogleCalendar(
+          "PATCH",
+          {
+            id,
+            title: patch.title,
+            start: patch.start,
+            end: patch.end,
+            location: patch.location,
+          },
+          undefined,
+          () => {
+            if (!previous) return;
+            setSeed((s) => ({
+              ...s,
+              events: s.events.map((e) => (e.id === id ? previous : e)),
+            }));
+            setScheduleNonce((n) => n + 1);
+          }
+        );
+      }
+    },
+    [isSignedIn, settings.calConnected, mutateGoogleCalendar]
+  );
+
+  const deleteEvent = React.useCallback(
+    (id: string) => {
+      const previous = seedRef.current.events.find((e) => e.id === id);
+      setSeed((s) => {
+        const event = s.events.find((e) => e.id === id);
+        return {
+          ...s,
+          events: s.events.filter((e) => e.id !== id),
+          activity: event
+            ? [
+                {
+                  id: `act-event-del-${id}-${Date.now()}`,
+                  kind: "rescheduled" as const,
+                  text: `Removed "${event.title}" from calendar`,
+                  at: new Date().toISOString(),
+                },
+                ...s.activity,
+              ].slice(0, 30)
+            : s.activity,
+        };
+      });
+      setScheduleNonce((n) => n + 1);
+      if (isSignedIn && settings.calConnected) {
+        void mutateGoogleCalendar("DELETE", { id }, undefined, () => {
+          if (!previous) return;
+          setSeed((s) =>
+            s.events.some((e) => e.id === id) ? s : { ...s, events: [previous, ...s.events] }
+          );
+          setScheduleNonce((n) => n + 1);
+        });
+      }
+    },
+    [isSignedIn, settings.calConnected, mutateGoogleCalendar]
+  );
 
   const pushChat = React.useCallback((m: ChatMessage) => {
     setSeed((s) => ({ ...s, chat: [...s.chat, m] }));
@@ -852,7 +1171,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   React.useEffect(() => {
-    if (!mounted) return;
+    if (!mounted || !isSignedIn) return;
     const timer = setTimeout(() => {
       if (settings.calConnected) void syncCalendar();
       if (settings.tasksConnected) void syncGoogleTasks();
@@ -865,7 +1184,7 @@ export function DemoStoreProvider({ children }: { children: React.ReactNode }) {
       clearTimeout(timer);
       clearInterval(interval);
     };
-  }, [mounted, settings.calConnected, settings.tasksConnected, syncCalendar, syncGoogleTasks]);
+  }, [mounted, isSignedIn, settings.calConnected, settings.tasksConnected, syncCalendar, syncGoogleTasks]);
 
   const value: StoreValue = {
     ...seed,
