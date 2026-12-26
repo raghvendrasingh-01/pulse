@@ -2,14 +2,22 @@
 
 import * as React from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { CalendarCheck, Bell, Clock, BrainCircuit, User, Check, Zap } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/input";
 import { useAuthSession } from "@/components/providers/auth-provider";
 import { useStore } from "@/components/providers/demo-store";
+import { authMode } from "@/lib/auth";
 import { pushPermissionState, requestPushPermission } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
+
+// Dynamically loaded so Clerk's useUser() hook is never invoked or bundled in Demo Mode.
+const GoogleReauthButton = dynamic(() =>
+  import("./google-reauth-button").then((m) => m.GoogleReauthButton)
+);
 
 const subscribePermission = () => () => {};
 const getPermissionSnapshot = () => pushPermissionState();
@@ -17,6 +25,7 @@ const getPermissionServerSnapshot = () => "default" as const;
 
 export function SettingsView() {
   const { user, isSignedIn } = useAuthSession();
+  const isClerkMode = authMode() === "clerk";
   const permission = React.useSyncExternalStore(
     subscribePermission,
     getPermissionSnapshot,
@@ -30,9 +39,10 @@ export function SettingsView() {
   const [isSyncing, setIsSyncing] = React.useState(false);
   const [isTasksSyncing, setIsTasksSyncing] = React.useState(false);
   const [integrationError, setIntegrationError] = React.useState<string | null>(null);
+  const [needsReauth, setNeedsReauth] = React.useState(false);
 
-  const calConnected = settings.calConnected;
-  const tasksConnected = settings.tasksConnected;
+  const calConnected = Boolean(settings.calConnected);
+  const tasksConnected = Boolean(settings.tasksConnected);
   const endHourOptions = Array.from({ length: 8 }, (_, i) => i + 17).filter(
     (h) => h > settings.dayStartHour
   );
@@ -56,6 +66,7 @@ export function SettingsView() {
 
   async function handleCalendarSync() {
     setIntegrationError(null);
+    setNeedsReauth(false);
     if (calConnected) {
       updateSettings({ calConnected: false });
       return;
@@ -69,11 +80,14 @@ export function SettingsView() {
         updateSettings({ calConnected: true });
         return;
       }
-      const ok = await syncCalendar();
-      if (ok) {
+      const result = await syncCalendar();
+      if (result.ok) {
         updateSettings({ calConnected: true });
       } else {
-        setIntegrationError("Couldn't sync Google Calendar. Check your connection and try again.");
+        setNeedsReauth(Boolean(result.needsReauth));
+        setIntegrationError(
+          result.error || "Couldn't sync Google Calendar. Check your connection and try again."
+        );
       }
     } finally {
       setIsSyncing(false);
@@ -82,6 +96,7 @@ export function SettingsView() {
 
   async function handleTasksSync() {
     setIntegrationError(null);
+    setNeedsReauth(false);
     if (tasksConnected) {
       updateSettings({ tasksConnected: false });
       return;
@@ -93,11 +108,14 @@ export function SettingsView() {
         updateSettings({ tasksConnected: true });
         return;
       }
-      const ok = await syncGoogleTasks();
-      if (ok) {
+      const result = await syncGoogleTasks();
+      if (result.ok) {
         updateSettings({ tasksConnected: true });
       } else {
-        setIntegrationError("Couldn't sync Google Tasks. Check your connection and try again.");
+        setNeedsReauth(Boolean(result.needsReauth));
+        setIntegrationError(
+          result.error || "Couldn't sync Google Tasks. Check your connection and try again."
+        );
       }
     } finally {
       setIsTasksSyncing(false);
@@ -136,12 +154,17 @@ export function SettingsView() {
       <Section icon={CalendarCheck} title="Integrations">
         <Row
           title="Google Calendar"
+          badge={
+            <Badge tone={calConnected ? "success" : "neutral"}>
+              {calConnected ? "Connected" : "Disconnected"}
+            </Badge>
+          }
           desc={
             calConnected
               ? isSignedIn
-                ? "Connected — Pulse schedules around your events."
+                ? "Two-way sync active — Pulse reads and writes events."
                 : "Demo sync — no external data leaves this browser."
-              : "Sync meetings, classes and events."
+              : "Sync meetings, classes and events two-way."
           }
         >
           <Button
@@ -154,7 +177,7 @@ export function SettingsView() {
               "Syncing..."
             ) : calConnected ? (
               <>
-                <Check className="h-4 w-4" /> Connected
+                <Check className="h-4 w-4" /> Disconnect
               </>
             ) : (
               "Connect"
@@ -163,12 +186,17 @@ export function SettingsView() {
         </Row>
         <Row
           title="Google Tasks"
+          badge={
+            <Badge tone={tasksConnected ? "success" : "neutral"}>
+              {tasksConnected ? "Connected" : "Disconnected"}
+            </Badge>
+          }
           desc={
             tasksConnected
               ? isSignedIn
-                ? "Connected — Synced with your Google Tasks."
+                ? "Two-way sync active — synced with your Google Tasks."
                 : "Demo sync — no external data leaves this browser."
-              : "Import your Google Tasks."
+              : "Sync and manage your Google Tasks two-way."
           }
         >
           <Button
@@ -181,7 +209,7 @@ export function SettingsView() {
               "Syncing..."
             ) : tasksConnected ? (
               <>
-                <Check className="h-4 w-4" /> Connected
+                <Check className="h-4 w-4" /> Disconnect
               </>
             ) : (
               "Connect"
@@ -200,9 +228,20 @@ export function SettingsView() {
           )}
         </Row>
         {integrationError && (
-          <p role="alert" className="text-xs text-critical">
-            {integrationError}
-          </p>
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-critical/35 bg-critical/10 px-4 py-3"
+          >
+            <p className="text-xs text-critical">{integrationError}</p>
+            {needsReauth && isClerkMode && isSignedIn && (
+              <GoogleReauthButton
+                onError={(message) => {
+                  setIntegrationError(message);
+                  setNeedsReauth(false);
+                }}
+              />
+            )}
+          </div>
         )}
         {pushError && (
           <p role="alert" className="text-xs text-critical">
@@ -346,11 +385,24 @@ function Section({
   );
 }
 
-function Row({ title, desc, children }: { title: string; desc: string; children: React.ReactNode }) {
+function Row({
+  title,
+  desc,
+  badge,
+  children,
+}: {
+  title: string;
+  desc: string;
+  badge?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex items-center gap-3 rounded-xl border border-border bg-bg/60 px-4 py-3">
       <div className="flex-1">
-        <p className="text-sm font-medium text-fg">{title}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-sm font-medium text-fg">{title}</p>
+          {badge}
+        </div>
         <p className="text-xs text-subtle">{desc}</p>
       </div>
       {children}

@@ -355,11 +355,11 @@ export function useJarvis() {
         }
         case "sync_integration": {
           if (m.target === "calendar") {
-            const ok = await store.syncCalendar();
-            if (ok) store.updateSettings({ calConnected: true });
+            const res = await store.syncCalendar();
+            if (res.ok) store.updateSettings({ calConnected: true });
           } else if (m.target === "tasks") {
-            const ok = await store.syncGoogleTasks();
-            if (ok) store.updateSettings({ tasksConnected: true });
+            const res = await store.syncGoogleTasks();
+            if (res.ok) store.updateSettings({ tasksConnected: true });
           }
           return;
         }
